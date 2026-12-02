@@ -317,7 +317,7 @@ sub dek_sentence { my ($s,$n)=@_; $s//=''; $n||=170; return $s if length($s)<=$n
 
 # --- Editor's Selection (This Week lead + two cards) ---
 sub es_tag { my ($a)=@_; return $a->{theme} ne '' ? uc($a->{theme}) : uc($a->{type}); }
-my $lead = $bySlug{'l8-ai-value-chain'} // $live[0];
+my $lead = $bySlug{'l5-agent-fees'} // $live[0];
 my @featured = grep { $_->{slug} ne $lead->{slug} }
                grep { $bySlug{$_->{slug}} }
                map  { $bySlug{$_} } qw(l8-ai-club-size profile-khaldoon-al-mubarak);
@@ -330,7 +330,7 @@ my $lead_html =
     '<div class="es-lead2-body">'.
       '<div class="es-lead2-tag">'.esc(es_tag($lead)).'</div>'.
       '<h2 class="es-lead2-title">'.esc($lead->{title}).'</h2>'.
-      '<p class="es-lead2-dek">'.esc("Clubs can buy AI for almost every step, from scouting to ticketing. What no vendor sells is the link between them — the gap this four-part study opens with.").'</p>'.
+      '<p class="es-lead2-dek">'.esc("Agent fees have doubled since 2019, but agents’ share of transfer spending has stayed near a tenth. A fee cap on the rate may miss what is really driving the bill.").'</p>'.
       '<div class="es-lead2-cta"><span class="es-lead2-meta">'.art_meta($lead).'</span><span class="link-arw">Read article <span class="arw">→</span></span></div>'.
     '</div>'.
   '</a>';

@@ -97,6 +97,8 @@ push @arts, {slug=>'l8-ai-value-chain', title=>"Football can buy AI for every st
 push @arts, {slug=>'l8-ai-club-size', title=>"Football's need for AI holds below the top. The money does not. (Part 2)", type=>'Case study', theme=>'', layer=>8, date=>'2026-11-19', read=>8, status=>'live', featured=>0, is_person=>0, url=>'/posts/l8-ai-club-size.html', author=>'Ali Ahmed', author_url=>'https://www.linkedin.com/in/ali-ahmed-423892196/', author_img=>'assets/img/authors/ali-ahmed.jpg', dek=>"The second part of a four-part study of AI in football splits the market by the size of the club: who needs AI, who can pay for it, and who buys for the clubs that cannot \xE2\x80\x94 because below the top, need and money part ways."};
 # Agent fees — Layer 5 (Agencies): FA vs FIFA data on whether agents take a bigger cut or the market just grew. Full live article (not featured in This Week, per request).
 push @arts, {slug=>'l5-agent-fees', title=>"Agent fees doubled. The agents' cut barely moved.", type=>'Case study', theme=>'', layer=>5, date=>'2026-11-27', read=>6, status=>'live', featured=>0, is_person=>0, url=>'/posts/l5-agent-fees.html', author=>'Loan-Henri Michea', author_url=>'https://www.linkedin.com/in/loan-henri-michea-098031252/', author_img=>'assets/img/authors/loan-henri-michea.jpg', dek=>"Agent fees have doubled since 2019, but agents' share of transfer spending has stayed near a tenth. A fee cap on the rate may miss what is really driving the bill."};
+# AI geography (Part 3) — Layer 8 case study: the tools are the same everywhere; who buys (club, league or state) changes by region. This Week lead (Editor's Selection).
+push @arts, {slug=>'l8-ai-geography', title=>"AI in football is sold everywhere. Geography decides who signs.", type=>'Case study', theme=>'', layer=>8, date=>'2026-12-06', read=>8, status=>'live', featured=>0, is_person=>0, url=>'/posts/l8-ai-geography.html', author=>'Anthony Raad', author_url=>'https://www.linkedin.com/in/anthony-raad/', author_img=>'assets/img/authors/anthony-raad.jpg', dek=>"The tools and prices are the same in every region. What changes across Europe, North America and the Gulf is who buys \xE2\x80\x94 the club, the league, or the state \xE2\x80\x94 and so who is placed to close the gap between them. The third part of a four-part study of AI in football."};
 my @live = sort { $b->{date} cmp $a->{date} } grep { $_->{status} eq 'live' } @arts;
 
 my @mon = qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec);
@@ -317,10 +319,10 @@ sub dek_sentence { my ($s,$n)=@_; $s//=''; $n||=170; return $s if length($s)<=$n
 
 # --- Editor's Selection (This Week lead + two cards) ---
 sub es_tag { my ($a)=@_; return $a->{theme} ne '' ? uc($a->{theme}) : uc($a->{type}); }
-my $lead = $bySlug{'l5-agent-fees'} // $live[0];
+my $lead = $bySlug{'l8-ai-geography'} // $live[0];
 my @featured = grep { $_->{slug} ne $lead->{slug} }
                grep { $bySlug{$_->{slug}} }
-               map  { $bySlug{$_} } qw(l8-ai-club-size profile-khaldoon-al-mubarak);
+               map  { $bySlug{$_} } qw(l5-agent-fees profile-khaldoon-al-mubarak);
 my $lp = "assets/img/articles/".$lead->{slug}."-lead.jpg";   # use a curated lead image if one exists
 $lp = "assets/img/articles/".$lead->{slug}.".jpg" unless -e $lp;
 my $lead_img = (-e $lp) ? "/".$lp."?v=".fver($lp) : "/assets/img/articles/macro-01-lead.jpg";
@@ -330,7 +332,7 @@ my $lead_html =
     '<div class="es-lead2-body">'.
       '<div class="es-lead2-tag">'.esc(es_tag($lead)).'</div>'.
       '<h2 class="es-lead2-title">'.esc($lead->{title}).'</h2>'.
-      '<p class="es-lead2-dek">'.esc("Agent fees have doubled since 2019, but agents’ share of transfer spending has stayed near a tenth. A fee cap on the rate may miss what is really driving the bill.").'</p>'.
+      '<p class="es-lead2-dek">'.esc("The tools and prices are the same in every region. What changes across Europe, North America and the Gulf is who buys — the club, the league, or the state — and so who is placed to close the gap between them.").'</p>'.
       '<div class="es-lead2-cta"><span class="es-lead2-meta">'.art_meta($lead).'</span><span class="link-arw">Read article <span class="arw">→</span></span></div>'.
     '</div>'.
   '</a>';

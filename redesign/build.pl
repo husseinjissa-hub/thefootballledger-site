@@ -99,6 +99,8 @@ push @arts, {slug=>'l8-ai-club-size', title=>"Football's need for AI holds below
 push @arts, {slug=>'l5-agent-fees', title=>"Agent fees doubled. The agents' cut barely moved.", type=>'Case study', theme=>'', layer=>5, date=>'2026-11-27', read=>6, status=>'live', featured=>0, is_person=>0, url=>'/posts/l5-agent-fees.html', author=>'Loan-Henri Michea', author_url=>'https://www.linkedin.com/in/loan-henri-michea-098031252/', author_img=>'assets/img/authors/loan-henri-michea.jpg', dek=>"Agent fees have doubled since 2019, but agents' share of transfer spending has stayed near a tenth. A fee cap on the rate may miss what is really driving the bill."};
 # AI geography (Part 3) — Layer 8 case study: the tools are the same everywhere; who buys (club, league or state) changes by region. This Week lead (Editor's Selection).
 push @arts, {slug=>'l8-ai-geography', title=>"AI in football is sold everywhere. Geography decides who signs. (Part 3)", type=>'Case study', theme=>'', layer=>8, date=>'2026-12-06', read=>8, status=>'live', featured=>0, is_person=>0, url=>'/posts/l8-ai-geography.html', author=>'Anthony Raad', author_url=>'https://www.linkedin.com/in/anthony-raad/', author_img=>'assets/img/authors/anthony-raad.jpg', dek=>"The tools and prices are the same in every region. What changes across Europe, North America and the Gulf is who buys \xE2\x80\x94 the club, the league, or the state \xE2\x80\x94 and so who is placed to close the gap between them. The third part of a four-part study of AI in football."};
+# Canadian football (Layer 2, Leagues) — case study on Canada's professional ecosystem after the home World Cup: MLS franchises vs the Canadian Premier League. This Week card (Editor's Selection), in place of Khaldoon.
+push @arts, {slug=>'l1-canadian-football-crossroads', title=>"Canadian football: a market at a crossroads", type=>'Case study', theme=>'', layer=>2, date=>'2026-12-07', read=>9, status=>'live', featured=>0, is_person=>0, url=>'/posts/l1-canadian-football-crossroads.html', author=>'Marcus Puhalj', author_url=>'https://www.linkedin.com/in/marcus-puhalj-47706a385/', author_img=>'assets/img/authors/marcus-puhalj.jpg', dek=>"In the aftermath of a home World Cup, Canadian football finds itself confronting a fundamental contradiction. While the country's demand for the game continues to develop, the commercial foundations of its professional ecosystem remain fragile. Between the uncertainty surrounding its MLS franchises and the gradual emergence of the Canadian Premier League, what might the next generation of Canadian football look like on and off the pitch?"};
 my @live = sort { $b->{date} cmp $a->{date} } grep { $_->{status} eq 'live' } @arts;
 
 my @mon = qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec);
@@ -322,7 +324,7 @@ sub es_tag { my ($a)=@_; return $a->{theme} ne '' ? uc($a->{theme}) : uc($a->{ty
 my $lead = $bySlug{'l8-ai-geography'} // $live[0];
 my @featured = grep { $_->{slug} ne $lead->{slug} }
                grep { $bySlug{$_->{slug}} }
-               map  { $bySlug{$_} } qw(l5-agent-fees profile-khaldoon-al-mubarak);
+               map  { $bySlug{$_} } qw(l5-agent-fees l1-canadian-football-crossroads);
 my $lp = "assets/img/articles/".$lead->{slug}."-lead.jpg";   # use a curated lead image if one exists
 $lp = "assets/img/articles/".$lead->{slug}.".jpg" unless -e $lp;
 my $lead_img = (-e $lp) ? "/".$lp."?v=".fver($lp) : "/assets/img/articles/macro-01-lead.jpg";

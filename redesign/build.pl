@@ -316,12 +316,15 @@ $bySlug{'profile-michele-kang'} = $kang;
 # Khaldoon Al Mubarak — People profile promoted to a live article (author Marcus Puhalj).
 my $khaldoon = {slug=>'profile-khaldoon-al-mubarak', name=>'Khaldoon Al Mubarak', blurb=>"Abu Dhabi's link to world football.", title=>"Khaldoon Al Mubarak built Abu Dhabi's football empire. Now it faces its biggest test.", type=>'Profile', theme=>'', layer=>'', date=>'2026-11-27', read=>8, status=>'live', featured=>0, is_person=>1, url=>'/posts/profile-khaldoon-al-mubarak.html', author=>'Marcus Puhalj', author_url=>'https://www.linkedin.com/in/marcus-puhalj-47706a385/', author_img=>'assets/img/authors/marcus-puhalj.jpg', dek=>"Chairman of Manchester City and City Football Group, and chief executive of Mubadala: Khaldoon Al Mubarak is Abu Dhabi's link to the football world. The verdict against City now tests the network he built."};
 $bySlug{'profile-khaldoon-al-mubarak'} = $khaldoon;
+# Joan Laporta — People profile promoted to a live article and This Week lead (author Ali Ahmed).
+my $laporta = {slug=>'profile-joan-laporta', name=>'Joan Laporta', blurb=>"Barcelona\xE2\x80\x99s second recovery.", title=>"Joan Laporta built Barcelona\xE2\x80\x99s golden era once. His second recovery runs through the Camp Nou.", type=>'Profile', theme=>'', layer=>'', date=>'2026-12-12', read=>9, status=>'live', featured=>0, is_person=>1, url=>'/posts/profile-joan-laporta.html', author=>'Ali Ahmed', author_url=>'https://www.linkedin.com/in/ali-ahmed-423892196/', author_img=>'assets/img/authors/ali-ahmed.jpg', dek=>"In his first presidency he tripled Barcelona\xE2\x80\x99s revenue and hired Pep Guardiola. Back since 2021 and re-elected in March 2026 with 68% of the vote, he has brought the wage bill under control and revenue above \xE2\x82\xAC1bn, by selling future income and borrowing against a stadium that is only half built."};
+$bySlug{'profile-joan-laporta'} = $laporta;
 # Truncate to the last full sentence within ~n chars (clean, no mid-sentence cut).
 sub dek_sentence { my ($s,$n)=@_; $s//=''; $n||=170; return $s if length($s)<=$n; my $c=substr($s,0,$n+12); return $1 if $c =~ /^(.*[.!?])(?:\s|$)/s; $c=substr($s,0,$n); $c=~s/\s+\S*$//; return $c.'…'; }
 
 # --- Editor's Selection (This Week lead + two cards) ---
 sub es_tag { my ($a)=@_; return $a->{theme} ne '' ? uc($a->{theme}) : uc($a->{type}); }
-my $lead = $bySlug{'l8-ai-geography'} // $live[0];
+my $lead = $bySlug{'profile-joan-laporta'} // $live[0];
 my @featured = grep { $_->{slug} ne $lead->{slug} }
                grep { $bySlug{$_->{slug}} }
                map  { $bySlug{$_} } qw(l5-agent-fees l1-canadian-football-crossroads);
@@ -340,7 +343,7 @@ my $lead_html =
     '<div class="es-lead2-body">'.
       '<div class="es-lead2-tag">'.esc($lead_tag_disp).'</div>'.
       '<h2 class="es-lead2-title">'.esc($lead_title_disp).'</h2>'.
-      '<p class="es-lead2-dek">'.esc("The tools and prices are the same in every region. What changes across Europe, North America and the Gulf is who buys — the club, the league, or the state — and so who is placed to close the gap between them.").'</p>'.
+      '<p class="es-lead2-dek">'.esc("In his first presidency he tripled Barcelona\xE2\x80\x99s revenue and hired Pep Guardiola. Back since 2021 and re-elected in March 2026 with 68% of the vote, he has brought the wage bill under control and revenue above \xE2\x82\xAC1bn \xE2\x80\x94 by selling future income and borrowing against a stadium that is only half built.").'</p>'.
       '<div class="es-lead2-cta"><span class="es-lead2-meta">'.art_meta($lead).'</span><span class="link-arw">Read article <span class="arw">→</span></span></div>'.
     '</div>'.
   '</a>';
@@ -501,6 +504,7 @@ my $nl_dots_html = join('', map {
 # layer=people rows, and filterable via the new "People" layer chip. All three are
 # in-production, so each carries the "In production" tag and links to a stub page.
 my @PEOPLE = (
+  $laporta,
   $khaldoon,
   $kang,
   $ronaldo,
@@ -512,7 +516,7 @@ my @PEOPLE = (
   $rio,
   {slug=>'profile-florentino-perez', name=>'Florentino Pérez', blurb=>'The blueprint for running a club as a business.', title=>'How Florentino Pérez laid the blueprint for the modern football club.', type=>'Profile', theme=>'', layer=>'', date=>'2026-09-19', read=>10, status=>'live', featured=>0, is_person=>1, url=>'/posts/profile-florentino-perez.html', dek=>"Real Madrid was over \xE2\x82\xAC250m in debt when Florentino P\xC3\xA9rez first won the presidency. Today it is football's richest club, and its financial model has become the template."},
 );
-my %OBJPOS = ('profile-khaldoon-al-mubarak'=>'50% 24%', 'profile-michele-kang'=>'50% 32%', 'profile-cristiano-ronaldo'=>'50% 18%', 'profile-david-beckham'=>'50% 18%', 'profile-fabrizio-romano'=>'50% 20%', 'profile-jorge-mendes'=>'50% 20%', 'profile-nasser-al-khelaifi'=>'50% 22%', 'profile-florentino-perez'=>'50% 25%', 'profile-rio-ferdinand'=>'50% 20%');
+my %OBJPOS = ('profile-joan-laporta'=>'50% 20%', 'profile-khaldoon-al-mubarak'=>'50% 24%', 'profile-michele-kang'=>'50% 32%', 'profile-cristiano-ronaldo'=>'50% 18%', 'profile-david-beckham'=>'50% 18%', 'profile-fabrizio-romano'=>'50% 20%', 'profile-jorge-mendes'=>'50% 20%', 'profile-nasser-al-khelaifi'=>'50% 22%', 'profile-florentino-perez'=>'50% 25%', 'profile-rio-ferdinand'=>'50% 20%');
 # Full-image profile card (one continuous photograph, deep-green gradient, text
 # over the photo) — the approved profile-card treatment, per PDF §15.
 sub person_card {

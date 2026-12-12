@@ -326,6 +326,38 @@
 
 <script>
 (function(){
+  // --- Subscribe anti-bot setup --------------------------------------------
+  // Every subscribe form shares one delegated submit handler (below). We add a
+  // honeypot field and, when a Cloudflare Turnstile site key is set, a Turnstile
+  // widget to each of them at load. Leave FL_TURNSTILE_SITEKEY empty to keep
+  // Turnstile off; the form works with the honeypot + double opt-in alone.
+  var SUBSCRIBE_SELECTOR = '.sub-modal-form, .fr-news form, .bf-news-form';
+  var FL_TURNSTILE_SITEKEY = ''; // set to the Turnstile site key to switch it on
+  function enhanceSubscribeForms(){
+    var forms = document.querySelectorAll(SUBSCRIBE_SELECTOR);
+    for (var i=0;i<forms.length;i++){
+      var f = forms[i];
+      if (!f.querySelector('input[name=company]')){
+        var hp = document.createElement('input');
+        hp.type='text'; hp.name='company'; hp.tabIndex=-1;
+        hp.setAttribute('autocomplete','off'); hp.setAttribute('aria-hidden','true');
+        hp.style.cssText='position:absolute;left:-9999px;top:auto;width:1px;height:1px;opacity:0;pointer-events:none';
+        f.insertBefore(hp, f.firstChild);
+      }
+      if (FL_TURNSTILE_SITEKEY && !f.querySelector('.cf-turnstile')){
+        var w = document.createElement('div');
+        w.className='cf-turnstile'; w.setAttribute('data-sitekey', FL_TURNSTILE_SITEKEY); w.style.margin='10px 0';
+        var btn = f.querySelector('button'); if (btn) f.insertBefore(w, btn); else f.appendChild(w);
+      }
+    }
+    if (FL_TURNSTILE_SITEKEY && !document.getElementById('cf-turnstile-api')){
+      var s = document.createElement('script');
+      s.id='cf-turnstile-api'; s.src='https://challenges.cloudflare.com/turnstile/v0/api.js'; s.async=true; s.defer=true;
+      document.head.appendChild(s);
+    }
+  }
+  enhanceSubscribeForms();
+
   // Layer expand/collapse (ecosystem)
   document.addEventListener('click',function(e){
     var b=e.target.closest('.layer-more'); if(!b) return;
@@ -356,12 +388,19 @@
     var btn=form.querySelector('button');
     function err(msg){ var p=form.querySelector('.subscribe-err'); if(!p){ p=document.createElement('p'); p.className='subscribe-err'; p.setAttribute('role','alert'); form.appendChild(p); } p.innerHTML=msg; }
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ err('Please enter a valid email address.'); if(input) input.focus(); return; }
+    var hp=form.querySelector('input[name=company]'); var hpv=hp?hp.value:'';
+    var token='';
+    if(FL_TURNSTILE_SITEKEY && window.turnstile){
+      var widget=form.querySelector('.cf-turnstile');
+      token=(widget&&window.turnstile.getResponse(widget))||'';
+      if(!token){ err('Please complete the verification, then try again.'); return; }
+    }
     var orig=btn?btn.innerHTML:''; if(btn){ btn.disabled=true; btn.textContent='Subscribing…'; }
-    fetch('/api/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email})})
+    fetch('/api/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email,company:hpv,turnstileToken:token})})
       .then(function(r){ return r.json().catch(function(){ return {}; }); })
       .then(function(d){
-        if(d&&d.ok){ hidePopup(true); form.outerHTML='<p class="subscribe-done">Thanks &mdash; you&rsquo;re on the list. Check your inbox for a welcome note.</p>'; }
-        else { if(btn){ btn.disabled=false; btn.innerHTML=orig; } err(d&&d.error==='not_configured'?'Subscriptions aren&rsquo;t live yet &mdash; please check back soon.':'Something went wrong. Please try again.'); }
+        if(d&&d.ok){ hidePopup(true); form.outerHTML='<p class="subscribe-done">Almost there. Check your inbox for a confirmation link to finish subscribing.</p>'; }
+        else { if(btn){ btn.disabled=false; btn.innerHTML=orig; } if(window.turnstile&&FL_TURNSTILE_SITEKEY){ try{ window.turnstile.reset(); }catch(e){} } err(d&&d.error==='not_configured'?'Subscriptions aren&rsquo;t live yet &mdash; please check back soon.':(d&&d.error==='turnstile_failed'?'Verification failed. Please try again.':'Something went wrong. Please try again.')); }
       })
       .catch(function(){ if(btn){ btn.disabled=false; btn.innerHTML=orig; } err('Network error. Please try again.'); });
   });

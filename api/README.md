@@ -12,6 +12,7 @@ Vercel → Project → Settings → Environment Variables) — nothing is hard-c
 | `BROADCAST_SECRET` | yes (for broadcast) | Shared secret guarding `/api/broadcast` (sent as the `x-broadcast-secret` header) **and** the HMAC key that signs one-click unsubscribe links verified by `/api/unsubscribe`. |
 | `SUBSCRIBE_FROM` | optional | Verified sender. Default `The Football Ledger <briefing@thefootballledger.co>`. |
 | `SUBSCRIBE_OWNER` | optional | Subscriber-notification recipient. Default `husseinjissa@gmail.com`. |
+| `TURNSTILE_SECRET_KEY` | optional | Cloudflare Turnstile secret. When set, `/api/subscribe` verifies the Turnstile token and rejects a signup that fails. When unset, Turnstile is skipped and the honeypot + double opt-in still apply. Pair it with the matching **site key** set in `redesign/partials/footer.html` (`FL_TURNSTILE_SITEKEY`). |
 | `BLOB_READ_WRITE_TOKEN` | yes (for upload) | Set automatically when **Vercel Blob** is connected (Storage → Blob). Lets `/api/upload` write public images. |
 | `GITHUB_TOKEN` | yes (for publish) | Fine-grained PAT — **Contents: read & write** on the site repo only. Lets `/api/publish` commit briefing pages. |
 | `GITHUB_REPO` | yes (for publish) | `owner/repo`, e.g. `husseinjissa/thefootballledger-site`. |
@@ -20,16 +21,46 @@ Vercel → Project → Settings → Environment Variables) — nothing is hard-c
 If `RESEND_API_KEY` is missing, `/api/subscribe` returns `503 not_configured`
 and the site's forms show a friendly "not live yet" message instead of erroring.
 
-## `POST /api/subscribe`
-Body `{ "email": "..." }`. Sends the welcome email, notifies the owner, and adds
-the contact to the audience (duplicates are treated as success; an audience
-failure never breaks the subscribe). Returns `{ ok, audience }`.
+## Double opt-in
 
-The welcome email carries a `List-Unsubscribe` / `List-Unsubscribe-Post`
-one-click header, a plain-text alternative, and a signed unsubscribe link in the
-footer (all skipped only if `BROADCAST_SECRET` is unset). Sender is unchanged —
-it stays whatever `SUBSCRIBE_FROM` is set to in Vercel; this work does not touch
-the From address.
+A signup is a **two-step** flow. `/api/subscribe` never adds a contact to the
+audience; it only emails a signed confirmation link. The contact is added by
+`/api/confirm` when that link is clicked. Bots do not click, so a signup that
+gets past the form guards can never reach the list or hurt deliverability. Both
+`RESEND_API_KEY` and `BROADCAST_SECRET` are required for subscribe to work (the
+secret signs the confirm link); if either is missing, subscribe returns
+`503 not_configured` and the form shows a friendly "not live yet" message.
+
+The forms carry two guards (added at load by `redesign/partials/footer.html`):
+a **honeypot** field (`name="company"`, hidden; a filled value is silently
+dropped server-side) and, when `FL_TURNSTILE_SITEKEY` + `TURNSTILE_SECRET_KEY`
+are set, a **Cloudflare Turnstile** widget whose token is verified server-side.
+
+### `POST /api/subscribe`
+Body `{ "email": "...", "company": "", "turnstileToken": "" }`.
+
+1. Honeypot: if `company` is non-empty → `200 { ok:true, pending:true }`, no action.
+2. Validate email → `400 invalid_email` if malformed.
+3. Turnstile: if `TURNSTILE_SECRET_KEY` is set, verify the token against
+   `https://challenges.cloudflare.com/turnstile/v0/siteverify` → `400 turnstile_failed`
+   on failure. Skipped when the secret is unset.
+4. Sign `k = HMAC-SHA256("<lowercased-email>.<unix-ts>", BROADCAST_SECRET)` and
+   email a confirmation link `…/api/confirm?e=&t=&k=` (house style, no em dashes,
+   `reply_to: editor@`). Returns `{ ok:true, pending:true }`.
+
+The owner-notify moved to `/api/confirm`, so the owner only hears about confirmed
+humans. Sender is unchanged (`SUBSCRIBE_FROM`).
+
+### `GET /api/confirm`
+Query `?e=<email>&t=<unix-ts>&k=<sig>`. Recomputes the HMAC (constant-time
+compare) and checks the timestamp is within 24h (5-min future skew allowed).
+Invalid/expired → `400` branded page, no action. On success:
+- Adds the contact to the audience (`unsubscribed: false`). A brand-new add sends
+  the existing **welcome email** (with the signed one-click `List-Unsubscribe`
+  header + footer) and the **owner-notify**. An existing contact is re-affirmed
+  as subscribed (PATCH `unsubscribed:false`) with no duplicate welcome, so a
+  re-confirm or a returning unsubscriber works. Idempotent.
+- Returns a branded "You're in" page.
 
 ## `GET`/`POST /api/unsubscribe`
 Handles one-click and footer unsubscribes. Query `?e=<email>&k=<sig>` where `sig`

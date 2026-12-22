@@ -1150,6 +1150,7 @@ render_page(out=>"join.html", active=>"join",
                  : '<span class="x-mono">'.esc($r->{mono}||mono($r->{name})).'</span>';
   };
   my $namecell = sub { my($r)=@_; my $nm=esc($r->{name});
+    return '<a class="x-co-name" href="/exchange/'.esc_attr($r->{slug}).'">'.$nm.'</a>' if $r->{tradable};
     return $r->{entitySlug} ? '<a class="x-co-name" href="/entities/'.$r->{entitySlug}.'">'.$nm.'</a>'
                             : '<span class="x-co-name">'.$nm.'</span>'; };
 
@@ -1212,6 +1213,78 @@ render_page(out=>"join.html", active=>"join",
     title=>"The Exchange — football stocks & markets — The Football Ledger",
     desc=>"Live-tracked share prices for every publicly-traded company in the business of football — clubs, capital, media, kit, football-tech and venues — grouped by the Ledger's nine layers.",
     canonical=>"/exchange", body=>$xbody);
+
+  # ---- Per-stock detail pages: /exchange/<slug> ----
+  my %layername = map { $_->{n} => $_->{name} } @{$X->{layers}};
+  my $dbadge = sub { my($r)=@_; my $logo=$xlogo->($r);
+    return $logo ? '<img class="x-d-logo" src="/'.$logo.'?v='.fver($logo).'" alt="" width="54" height="54">'
+                 : '<span class="x-d-logo x-mono" style="width:54px;height:54px;flex:0 0 54px;font-size:18px">'.esc($r->{mono}||mono($r->{name})).'</span>'; };
+  for my $r (@{$X->{constituents}}) {
+    next unless $r->{tradable};
+    my $lname = $layername{$r->{layer}} || '';
+    my $meta = esc($r->{ticker}).' &middot; '.esc($r->{exchange}).' &middot; '.esc($r->{currency}).' &middot; '.esc($lname);
+    my @st = (
+      ['Previous close','x-st-prev'], ['Day range','x-st-range'], ['52-week range','x-st-52'],
+      ['Open','x-st-open'], ['Ticker',undef,esc($r->{ticker})], ['Exchange',undef,esc($r->{exchange})],
+      ['Currency',undef,esc($r->{currency})], ['Layer',undef,'L'.$r->{layer}.' &middot; '.esc($lname)],
+    );
+    my $stats = join('', map {
+      my $v = defined $_->[2] ? $_->[2] : '&mdash;';
+      my $idc = defined $_->[1] ? ' '.$_->[1] : '';
+      '<div class="x-stat"><div class="x-stat-k">'.$_->[0].'</div><div class="x-stat-v'.$idc.'">'.$v.'</div></div>'
+    } @st);
+    my $about = esc($r->{name}).' trades on '.esc($r->{exchange}).' under '.esc($r->{ticker}).'. It sits in the Ledger&rsquo;s '.esc($lname).' layer.';
+    my $entity_btn = $r->{entitySlug} ? '<a class="x-btn" href="/entities/'.$r->{entitySlug}.'">Full Ledger profile &rarr;</a>' : '';
+    my $db =
+      '<section class="x-wrap" data-x-detail data-slug="'.esc_attr($r->{slug}).'" data-px="'.$r->{sample}.'" data-cur="'.esc_attr($r->{currency}).'" data-ticker="'.esc_attr($r->{ticker}).'" data-layer="'.$r->{layer}.'">'
+      .'<a class="x-back" href="/exchange">&larr; The Exchange</a>'
+      .'<div class="x-d-head">'.$dbadge->($r).'<div><h1 class="x-d-name">'.esc($r->{name}).'</h1><div class="x-d-meta">'.$meta.'</div></div></div>'
+      .'<div class="x-d-quote"><span class="x-d-px x-num">'.$fmtpx->($r->{currency},$r->{sample}).'</span><span class="x-d-chg x-num"></span><span class="x-d-asof">Delayed &middot; sample</span></div>'
+      .'<div class="x-ranges" role="tablist">'
+      .join('', map { '<button class="x-range'.($_ eq '1Y'?' active':'').'" data-range="'.$_.'">'.$_.'</button>' } qw(1M 3M 6M 1Y 5Y Max))
+      .'</div>'
+      .'<div class="x-chart" id="xChart"><svg class="x-chart-svg" width="100%" height="100%" preserveAspectRatio="none"></svg><div class="x-cross-label"></div></div>'
+      .'<div class="x-stats">'.$stats.'</div>'
+      .'<p class="x-about">'.$about.'</p>'
+      .'<div class="x-actions"><a class="x-btn primary" href="/exchange/compare?a='.esc_attr($r->{slug}).'">Compare &#8599;</a>'.$entity_btn.'</div>'
+      .'<p class="x-foot-note">Prices are delayed / end-of-day and shown for information only &mdash; not investment advice or an offer to trade.</p>'
+      .'</section>'
+      .'<script defer src="/assets/exchange.js?v='.$EXIXVER.'"></script>';
+    my $dtitle = esc($r->{name})." (".esc($r->{ticker}).") \x{2014} The Exchange \x{2014} The Football Ledger";
+    my $ddesc  = "Delayed share price, chart and key stats for ".esc($r->{name})." (".esc($r->{ticker})."), ".esc($r->{exchange}).", on The Football Ledger's Exchange.";
+    utf8::encode($db); utf8::encode($dtitle); utf8::encode($ddesc);
+    mkdir "exchange/".$r->{slug} unless -d "exchange/".$r->{slug};
+    render_page(out=>"exchange/".$r->{slug}."/index.html", active=>"exchange",
+      title=>$dtitle, desc=>$ddesc,
+      canonical=>"/exchange/".$r->{slug}, body=>$db);
+  }
+
+  # ---- Compare tool: /exchange/compare ----
+  my @opts = sort { lc($a->{name}) cmp lc($b->{name}) } grep { $_->{tradable} } @{$X->{constituents}};
+  my $chips = join('', map {
+    '<button class="x-chip" data-slug="'.esc_attr($_->{slug}).'" data-px="'.$_->{sample}.'" data-cur="'.esc_attr($_->{currency}).'" data-ticker="'.esc_attr($_->{ticker}).'" data-name="'.esc_attr($_->{name}).'">'.esc($_->{name}).'</button>'
+  } @opts);
+  my $cbody =
+    '<section class="x-wrap x-hero" style="padding-bottom:0">'
+    .'<a class="x-back" href="/exchange" style="margin-top:0">&larr; The Exchange</a>'
+    .'<h1 class="x-title" style="font-size:clamp(28px,3.6vw,40px)">Compare</h1>'
+    .'<p class="x-dek">Pick any two or more listed names to overlay their performance, rebased to 100 at the start of the range.</p>'
+    .'</section>'
+    .'<section class="x-wrap" data-x-compare>'
+    .'<div class="x-ranges" role="tablist">'.join('', map { '<button class="x-range'.($_ eq '1Y'?' active':'').'" data-range="'.$_.'">'.$_.'</button>' } qw(3M 6M 1Y 5Y Max)).'</div>'
+    .'<div class="x-chart" id="xCmpChart"><svg class="x-chart-svg" width="100%" height="100%" preserveAspectRatio="none"></svg><div class="x-cross-label"></div></div>'
+    .'<div class="x-cmp-legend" id="xCmpLegend"></div>'
+    .'<p class="x-stat-k" style="margin:24px 0 8px">Add names</p>'
+    .'<div class="x-cmp-pick">'.$chips.'</div>'
+    .'<p class="x-foot-note">Rebased performance from sample data until the live feed is switched on. Delayed / end-of-day &mdash; not investment advice.</p>'
+    .'</section>'
+    .'<script defer src="/assets/exchange.js?v='.$EXIXVER.'"></script>';
+  utf8::encode($cbody);
+  mkdir "exchange/compare" unless -d "exchange/compare";
+  render_page(out=>"exchange/compare/index.html", active=>"exchange",
+    title=>"Compare — The Exchange — The Football Ledger",
+    desc=>"Overlay and compare the share-price performance of football's publicly-traded companies, rebased to a common start.",
+    canonical=>"/exchange/compare", body=>$cbody);
 }
 
 # ============================================================

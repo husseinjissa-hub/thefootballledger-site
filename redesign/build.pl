@@ -1,5 +1,6 @@
 use strict; use warnings;
 use Digest::SHA qw(sha1_hex);
+use JSON::PP;
 # Static-site generator for the redesign. Run from repo root:  perl redesign/build.pl
 # Assembles pages from shared partials (head/header/footer) + page bodies + content.json data.
 # No per-page duplication: the design system lives in assets/redesign.css and these partials.
@@ -16,6 +17,10 @@ my $header = slurp("redesign/partials/header.html");
 my $footer = slurp("redesign/partials/footer.html");
 # Cache-bust the stylesheet by its content hash so CSS edits reach browsers (and only then).
 my $CSSVER = fver("assets/redesign.css");
+# The Exchange assets (content-hash cache-bust, same scheme as the stylesheet).
+my $EXVER   = fver("assets/exchange.css");
+my $EXJSVER = fver("assets/exchange-ticker.js");
+my $EXIXVER = fver("assets/exchange.js");
 
 sub render_page {
   my (%o) = @_;   # out,title,desc,canonical,active,body
@@ -24,8 +29,10 @@ sub render_page {
   $h =~ s/\{\{DESC\}\}/$o{desc}/g;
   $h =~ s/\{\{CANONICAL\}\}/$o{canonical}/g;
   $h =~ s/\{\{CSSV\}\}/$CSSVER/g;
+  $h =~ s/\{\{EXV\}\}/$EXVER/g;
+  $h =~ s/\{\{EXJS\}\}/$EXJSVER/g;
   my $hdr = $header;
-  for my $k (qw(OVERVIEW ECOSYSTEM LEDGER ENTITIES BRIEFING ABOUT JOIN)) {
+  for my $k (qw(OVERVIEW ECOSYSTEM LEDGER ENTITIES EXCHANGE BRIEFING ABOUT JOIN)) {
     my $val = (lc($k) eq ($o{active}//'')) ? 'class="active"' : '';
     $hdr =~ s/\{\{ACTIVE_$k\}\}/$val/g;
   }
@@ -1116,6 +1123,96 @@ render_page(out=>"join.html", active=>"join",
   title=>"Join the Ledger — The Football Ledger",
   desc=>"Join The Football Ledger. We're looking for curious minds, clear thinkers, and structured writers — analysts, students, and industry insiders who understand football is a business.",
   canonical=>"/join", body=>slurp("redesign/pages/join.html"));
+
+# ============================================================
+#  THE EXCHANGE — football markets (index page)
+#  Universe lives in content/exchange.json; tables are rendered
+#  server-side for SEO. assets/exchange.js adds the live layer
+#  (change %, sparklines, index cards) and swaps sample → live
+#  once /api/quotes is wired. The site-wide ticker lives in the
+#  header partial and is hydrated by assets/exchange-ticker.js.
+# ============================================================
+{
+  my $X = JSON::PP->new->utf8->decode(slurp("content/exchange.json"));
+  my %bylayer; push @{$bylayer{$_->{layer}}}, $_ for @{$X->{constituents}};
+
+  my $cur_sym = sub { my($c)=@_; $c//=''; return $c eq 'USD'?'$':$c eq 'EUR'?"\xE2\x82\xAC":$c eq 'GBP'?"\xC2\xA3":$c eq 'TRY'?"\xE2\x82\xBA":$c eq 'AUD'?'A$':''; };
+  my $fmtpx = sub { my($c,$n)=@_; my $v = sprintf(($n>=1?'%.2f':'%.3f'),$n); return $c eq 'GBX' ? $v.'p' : $cur_sym->($c).$v; };
+  my $xlogo = sub {
+    my($r)=@_;
+    if ($r->{entitySlug}) { my $p=logo_path($r->{entitySlug}); return $p if $p; }
+    for my $p ("assets/img/exchange/logos/$r->{slug}.png","assets/img/exchange/logos/$r->{slug}.svg") { return $p if -e $p; }
+    return '';
+  };
+  my $badge = sub {
+    my($r)=@_; my $logo=$xlogo->($r);
+    return $logo ? '<img class="x-logo" src="/'.$logo.'?v='.fver($logo).'" alt="" width="30" height="30">'
+                 : '<span class="x-mono">'.esc($r->{mono}||mono($r->{name})).'</span>';
+  };
+  my $namecell = sub { my($r)=@_; my $nm=esc($r->{name});
+    return $r->{entitySlug} ? '<a class="x-co-name" href="/entities/'.$r->{entitySlug}.'">'.$nm.'</a>'
+                            : '<span class="x-co-name">'.$nm.'</span>'; };
+
+  my @cards = (
+    { scope=>'3',   label=>'FL Clubs Index' },
+    { scope=>'all', label=>'FL Football (listed)' },
+    { scope=>'7',   label=>'Commercial & Kit' },
+    { scope=>'8',   label=>'Football-tech' },
+  );
+  my $cards_html = join('', map {
+    '<div class="x-card" data-scope="'.$_->{scope}.'" data-base="1000"><div class="x-card-label">'.esc($_->{label}).'</div><div class="x-card-val x-num">&mdash;</div><div class="x-card-chg"></div></div>'
+  } @cards);
+
+  my $groups_html = '';
+  for my $L (@{$X->{layers}}) {
+    my $n = $L->{n};
+    my @rows = @{ $bylayer{$n} || [] };
+    my $head_html = '<div class="x-group"><div class="x-group-head"><span class="x-group-n">Layer '.$n.'</span><h2 class="x-group-title">'.esc($L->{name}).'</h2><span class="x-group-sub">'.(scalar @rows).' '.(@rows==1?'name':'names').'</span></div>';
+    if (!@rows) { $groups_html .= $head_html.'<div class="x-note-row">'.esc($L->{note}||'').'</div></div>'; next; }
+    @rows = sort { (($b->{tradable}?1:0) <=> ($a->{tradable}?1:0)) || (lc($a->{name}) cmp lc($b->{name})) } @rows;
+    my $tbody = '';
+    for my $r (@rows) {
+      if ($r->{tradable}) {
+        my $sub = esc($r->{exchange}).' &middot; '.esc($r->{region});
+        $tbody .= '<tr class="tradable" data-slug="'.esc_attr($r->{slug}).'" data-px="'.$r->{sample}.'" data-cur="'.esc_attr($r->{currency}).'" data-layer="'.$n.'">'
+          .'<td class="l"><div class="x-co">'.$badge->($r).'<span>'.$namecell->($r).'<span class="x-co-sub">'.$sub.'</span></span></div></td>'
+          .'<td class="l x-tkr">'.esc($r->{ticker}).'</td>'
+          .'<td class="x-num x-px">'.$fmtpx->($r->{currency},$r->{sample}).'</td>'
+          .'<td class="x-num x-chgabs hide-sm"></td>'
+          .'<td><span class="x-chg"></span></td>'
+          .'<td class="hide-sm x-spark-cell"></td></tr>';
+      } else {
+        $tbody .= '<tr class="private">'
+          .'<td class="l"><div class="x-co">'.$badge->($r).'<span>'.$namecell->($r).'<span class="x-co-sub">'.esc($r->{note}||'').'</span></span></div></td>'
+          .'<td class="l x-tkr">&mdash;</td>'
+          .'<td class="x-priv" colspan="2"><span class="x-pill-priv">Private</span></td>'
+          .'<td class="hide-sm"></td></tr>';
+      }
+    }
+    $groups_html .= $head_html.'<table class="x-table"><thead><tr><th class="l">Company</th><th class="l">Ticker</th><th>Price</th><th class="hide-sm">Change</th><th>% Change</th><th class="hide-sm">7d</th></tr></thead><tbody>'.$tbody.'</tbody></table></div>';
+  }
+
+  my $xbody =
+    '<section class="x-wrap x-hero">'
+    .'<div class="x-eyebrow">The Exchange</div>'
+    .'<h1 class="x-title">The money moving <em>the game.</em></h1>'
+    .'<p class="x-dek">Every publicly-traded company in the business of football, in one place &mdash; the clubs, the capital firms, the broadcasters, the kit makers and sponsors, the data and tech companies and the venue operators. Grouped by the Ledger&rsquo;s nine layers.</p>'
+    .'<div class="x-status"><span class="x-dot"></span> <span>Delayed quotes &middot; sample prices until the live feed is switched on</span></div>'
+    .'</section>'
+    .'<section class="x-wrap" data-x-index>'
+    .'<div class="x-cards">'.$cards_html.'</div>'
+    .$groups_html
+    .'<p class="x-foot-note">The Exchange tracks publicly-listed companies across football&rsquo;s nine layers, plus major private actors shown for reference. Prices are delayed and for information only &mdash; not investment advice. Private entities link to their Ledger profile.</p>'
+    .'</section>'
+    .'<script defer src="/assets/exchange.js?v='.$EXIXVER.'"></script>';
+
+  utf8::encode($xbody);
+  mkdir "exchange" unless -d "exchange";
+  render_page(out=>"exchange/index.html", active=>"exchange",
+    title=>"The Exchange — football stocks & markets — The Football Ledger",
+    desc=>"Live-tracked share prices for every publicly-traded company in the business of football — clubs, capital, media, kit, football-tech and venues — grouped by the Ledger's nine layers.",
+    canonical=>"/exchange", body=>$xbody);
+}
 
 # ============================================================
 #  BRIEFING (landing + issues), SEARCH, 404

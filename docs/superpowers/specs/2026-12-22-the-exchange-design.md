@@ -120,8 +120,8 @@ Each constituent shows its real logo (user has confirmed this is acceptable). Lo
 3. Wire `api/quotes` + `api/history` to Twelve Data; user adds `TWELVE_DATA_KEY` in Vercel; swap sample → live.
 4. QA (dark mode, mobile, rate‑limit behaviour, empty/stale states), then merge.
 
-## Open decisions for the user
+## Decisions (confirmed 2026-12-22)
 
-1. **Universe sign‑off** — the list above: names to add/drop, and whether to include **greyed "private — profile only" rows** (PIF, RedBird, DAZN, Fanatics, CAA, Hudl…) so all nine layers are represented.
-2. **Ticker contents** — show the football universe only, or also a couple of benchmarks (S&P 500, FTSE 100) like the FT bar in your screenshot?
-3. **Detail URL style** — `/exchange/manu` (ticker) vs `/exchange/manchester-united` (name slug, matches entity URLs). Recommendation: name slug, to mirror `/entities/<slug>`.
+1. **Private rows: YES.** Include greyed "private — profile only" rows for major non‑listed players (PIF, RedBird, DAZN, Fanatics, CAA, Hudl, ASM Global, OVG, …) so all nine layers are represented. No price; marked "private"; links to the Ledger entity profile.
+2. **Ticker contents:** football universe **plus a few benchmarks** (S&P 500, FTSE 100, Euro/Dollar) for market context, like the FT bar.
+3. **Detail URL style:** **name slug** — `/exchange/manchester-united` — to mirror `/entities/<slug>`.

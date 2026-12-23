@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
-$site = 'C:\Users\husse\Documents\Claude\Projects\The Football Ledger\builds\2026-06-05\thefootballledger-site'
+# Repo root: GitHub Actions sets GITHUB_WORKSPACE; locally, fall back to the dev path.
+$site = if ($env:GITHUB_WORKSPACE) { $env:GITHUB_WORKSPACE } else { 'C:\Users\husse\Documents\Claude\Projects\The Football Ledger\builds\2026-06-05\thefootballledger-site' }
 $histDir = Join-Path $site 'data\hist'
 $j = Get-Content "$site\content\exchange.json" -Raw -Encoding UTF8 | ConvertFrom-Json
 $stockSlugs = @(); foreach ($r in $j.constituents) { if ($r.tradable) { $stockSlugs += $r.slug } }

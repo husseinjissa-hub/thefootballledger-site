@@ -321,7 +321,7 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     });
   }
   // Expose the chart engine for the standalone Fan Tokens module (separate IIFE).
-  try { window.__xChart = Chart; } catch (e) {}
+  try { window.__xChart = Chart; window.__xResample = resampleTo; window.__xPalette = PALETTE; } catch (e) {}
 
   // ---------------- Ledger Football Index hero (on the index page) ----------------
   (function () {
@@ -539,7 +539,8 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
   var statusEl = document.getElementById('xFtStatus'), table = document.getElementById('xFtTable');
   var tbody = table ? table.querySelector('tbody') : null; if (!tbody) return;
   var ids = []; try { ids = JSON.parse(document.getElementById('xFtIds').textContent); } catch (e) {}
-  var Chart = window.__xChart;
+  var Chart = window.__xChart, resampleTo = window.__xResample;
+  var PALETTE = window.__xPalette || ['#0C3028', '#2563A8', '#C2772A', '#6D4C9F', '#1E7A4D', '#B23B30'];
   var color = document.documentElement.getAttribute('data-theme') === 'dark' ? '#84B090' : '#0C3028';
   function px(n) { n = +n; return '$' + (n >= 1 ? n.toFixed(2) : n.toFixed(4)); }
   function cap(n) { n = +n || 0; return n >= 1e9 ? '$' + (n / 1e9).toFixed(2) + 'bn' : n >= 1e6 ? '$' + (n / 1e6).toFixed(1) + 'm' : n >= 1e3 ? '$' + (n / 1e3).toFixed(0) + 'k' : '$' + Math.round(n); }
@@ -550,6 +551,28 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     'juventus-fan-token': 'juventus.com', 'napoli-fan-token': 'sscnapoli.it'
   };
   function fav(d) { return 'https://icons.duckduckgo.com/ip3/' + d + '.ico'; }
+  function nameOf(c) { return (c.name || '').replace(/ Fan Token$/, '').replace(/ Token$/, ''); }
+
+  // Football grouping for the token list. Any id not listed here falls into
+  // 'row' (Rest of the world), so a token added to build.pl never disappears.
+  var CAT = {
+    europe: ['fc-barcelona-fan-token', 'paris-saint-germain-fan-token', 'juventus-fan-token', 'manchester-city-fan-token', 'ac-milan-fan-token', 'inter-milan-fan-token', 'arsenal-fan-token', 'atletico-madrid', 'as-roma-fan-token', 'lazio-fan-token', 'napoli-fan-token', 'tottenham-hotspur-fc-fan-token', 'aston-villa-fan-token', 'everton-fan-token', 'sevilla-fan-token', 'valencia-cf-fan-token', 'as-monaco-fan-token', 'olympique-de-marseille-fan-token', 'sl-benfica-fan-token', 'fc-porto', 'legia-warsaw-fan-token', 'young-boys-fan-token', 'sint-truidense-voetbalvereniging-fan-token'],
+    turkiye: ['galatasaray-fan-token', 'fenerbahce-token', 'trabzonspor-fan-token', 'samsunspor-fan-token', 'alanyaspor-fan-token', 'goztepe-s-k-fan-token', 'istanbul-basaksehir-fan-token'],
+    brazil: ['flamengo-fan-token', 's-c-corinthians-fan-token', 'palmeiras-fan-token', 'sao-paulo-fc-fan-token', 'vasco-da-gama-fan-token', 'fluminense-fc-fan-token', 'sc-internacional-fan-token', 'clube-atletico-mineiro-fan-token', 'esporte-clube-bahia-fan-token'],
+    national: ['argentine-football-association-fan-token', 'portugal-national-team-fan-token', 'spain-national-fan-token', 'italian-national-football-team-fan-token', 'belgium-fan-token', 'scotland-fan-token', 'croatian-ff-fan-token'],
+    platform: ['chiliz']
+  };
+  var CAT_OF = {}; Object.keys(CAT).forEach(function (k) { CAT[k].forEach(function (id) { CAT_OF[id] = k; }); });
+  function catOf(id) { return CAT_OF[id] || 'row'; }
+  var CAT_ORDER = ['europe', 'turkiye', 'brazil', 'national', 'row', 'platform'];
+  var CAT_META = {
+    europe: ['European clubs', 'Socios &amp; Chiliz club tokens across Europe'],
+    turkiye: ['T\u00fcrkiye', 'The S\u00fcper Lig &mdash; the deepest fan-token market'],
+    brazil: ['Brazil', 'Brasileir\u00e3o clubs on Socios'],
+    national: ['National teams', 'Federation tokens &mdash; a stake in the national side'],
+    row: ['Rest of the world', 'Clubs and tokens beyond Europe and Brazil'],
+    platform: ['The platform', 'Chiliz &mdash; the chain every token above trades on']
+  };
 
   // On-demand price history for a token (CoinGecko market_chart), cached per range.
   var histCache = {};
@@ -602,34 +625,113 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     draw('365', '1Y');
   }
 
+  /* ---- compare tray: tick tokens -> overlay their history, rebased to 100 ---- */
+  var cmp = document.getElementById('xFtCompare'), cmpLegend = document.getElementById('xFtcLegend'), cmpChartEl = document.getElementById('xFtcChart');
+  var picked = [], cmpDays = 365, cmpLabel = '1Y', cmpChart = null, cmpSeq = 0, CMAX = 5;
+  function syncRow(id, on) {
+    var cb = tbody.querySelector('.x-ft-pick input[data-id="' + id + '"]'); if (cb) cb.checked = on;
+    var row = tbody.querySelector('.x-ft-row[data-id="' + id + '"]'); if (row) row.classList.toggle('x-ft-picked', on);
+  }
+  function cmpBuild() {
+    if (!cmp) return;
+    if (!picked.length) { cmp.hidden = true; return; }
+    cmp.hidden = false;
+    if (!cmpChart && Chart) cmpChart = new Chart(cmpChartEl, { rebase: true });
+    var snap = picked.slice(), myseq = ++cmpSeq, days = cmpDays, label = cmpLabel;
+    cmpLegend.innerHTML = '<span class="x-stat-k">Loading price history&hellip;</span>';
+    Promise.all(snap.map(function (p) { return tokenHist(p.id, days); })).then(function (raws) {
+      if (myseq !== cmpSeq) return;
+      var keep = [], kr = [];
+      snap.forEach(function (p, i) { if (raws[i] && raws[i].length >= 2) { keep.push(p); kr.push(raws[i]); } });
+      if (!keep.length) { if (cmpChartEl) cmpChartEl.querySelector('.x-chart-svg').innerHTML = ''; cmpLegend.innerHTML = '<span class="x-stat-k">Price history is unavailable for the selected tokens.</span>'; return; }
+      var t0 = Math.max.apply(null, kr.map(function (r) { return r[0].t; }));
+      var t1 = Math.min.apply(null, kr.map(function (r) { return r[r.length - 1].t; }));
+      var aligned = (t1 > t0) ? kr.map(function (r) { return resampleTo(r, t0, t1, 120); }) : kr.map(function (r) { return resampleTo(r, r[0].t, r[r.length - 1].t, 120); });
+      var sl = keep.map(function (p, i) { return { label: p.name, color: PALETTE[i % PALETTE.length], cur: 'USD', points: aligned[i] }; });
+      if (cmpChart) cmpChart.set(sl, label);
+      cmpLegend.innerHTML = sl.map(function (s, i) {
+        var pts = s.points, change = (pts[pts.length - 1].v / pts[0].v - 1) * 100;
+        return '<span class="x-cmp-leg"><span class="sw" style="background:' + s.color + '"></span>' + keep[i].name
+          + ' <span class="v ' + (change >= 0 ? 'x-up' : 'x-down') + '">' + (change >= 0 ? '+' : '−') + Math.abs(change).toFixed(1) + '%</span>'
+          + '<span class="x" data-rm="' + keep[i].id + '" title="Remove">×</span></span>';
+      }).join('');
+    });
+  }
+  function setPick(id, name, on) {
+    var i = picked.map(function (p) { return p.id; }).indexOf(id);
+    if (on) { if (i >= 0) return true; if (picked.length >= CMAX) return false; picked.push({ id: id, name: name }); }
+    else { if (i >= 0) picked.splice(i, 1); }
+    syncRow(id, on); cmpBuild(); return true;
+  }
+
+  function rowHTML(c) {
+    var chg = (c.price_change_percentage_24h == null ? 0 : c.price_change_percentage_24h), up = chg >= 0;
+    var name = nameOf(c), nm = name.replace(/"/g, '&quot;');
+    var ov = LOGO_OVERRIDE[c.id], src = ov ? fav(ov) : c.image;
+    var logo = src ? '<img class="x-logo" src="' + src + '" alt="" width="30" height="30" loading="lazy" referrerpolicy="no-referrer">' : '<span class="x-mono">' + (c.symbol || '').slice(0, 3).toUpperCase() + '</span>';
+    return '<tr class="x-ft-row" data-id="' + c.id + '" data-name="' + nm + '" tabindex="0" role="button" aria-expanded="false">'
+      + '<td class="l"><div class="x-co">'
+        + '<label class="x-ft-pick" title="Add to compare"><input type="checkbox" data-id="' + c.id + '" data-name="' + nm + '" aria-label="Compare ' + nm + '"></label>'
+        + logo + '<span><span class="x-co-name">' + name + '</span><span class="x-co-sub">' + (c.symbol || '').toUpperCase() + '</span></span></div></td>'
+      + '<td class="x-num x-px">' + px(c.current_price) + '</td>'
+      + '<td><span class="x-chg ' + (up ? 'up' : 'down') + '">' + (up ? '+' : '−') + Math.abs(chg).toFixed(2) + '%</span></td>'
+      + '<td class="x-num hide-sm">' + cap(c.market_cap) + '<span class="x-ft-caret" aria-hidden="true">›</span></td></tr>';
+  }
+
   var url = 'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=' + ids.join(',') + '&order=market_cap_desc&per_page=100&price_change_percentage=24h';
   fetch(url, { headers: { accept: 'application/json' } })
     .then(function (r) { if (!r.ok) throw 0; return r.json(); })
     .then(function (d) {
       if (!d || !d.length) throw 0;
-      tbody.innerHTML = d.map(function (c) {
-        var chg = (c.price_change_percentage_24h == null ? 0 : c.price_change_percentage_24h), up = chg >= 0;
-        var name = (c.name || '').replace(/ Fan Token$/, '').replace(/ Token$/, '');
-        var ov = LOGO_OVERRIDE[c.id], src = ov ? fav(ov) : c.image;
-        var logo = src ? '<img class="x-logo" src="' + src + '" alt="" width="30" height="30" loading="lazy" referrerpolicy="no-referrer">' : '<span class="x-mono">' + (c.symbol || '').slice(0, 3).toUpperCase() + '</span>';
-        return '<tr class="x-ft-row" data-id="' + c.id + '" data-name="' + name.replace(/"/g, '&quot;') + '" tabindex="0" role="button" aria-expanded="false">'
-          + '<td class="l"><div class="x-co">' + logo + '<span><span class="x-co-name">' + name + '</span><span class="x-co-sub">' + (c.symbol || '').toUpperCase() + '</span></span></div></td>'
-          + '<td class="x-num x-px">' + px(c.current_price) + '</td>'
-          + '<td><span class="x-chg ' + (up ? 'up' : 'down') + '">' + (up ? '+' : '−') + Math.abs(chg).toFixed(2) + '%</span></td>'
-          + '<td class="x-num hide-sm">' + cap(c.market_cap) + '<span class="x-ft-caret" aria-hidden="true">›</span></td></tr>';
-      }).join('');
+      var html = '';
+      CAT_ORDER.forEach(function (ck) {
+        var rows = d.filter(function (c) { return catOf(c.id) === ck; });
+        if (!rows.length) return;
+        var m = CAT_META[ck];
+        html += '<tr class="x-subhead"><td colspan="4"><span class="x-subhead-txt">' + m[0] + '</span><span class="x-subhead-note">' + m[1] + '</span></td></tr>';
+        html += rows.map(rowHTML).join('');
+      });
+      tbody.innerHTML = html;
       statusEl.hidden = true; table.hidden = false;
+      var hint = document.getElementById('xFtHint'); if (hint) hint.hidden = false;
     })
     .catch(function () { if (statusEl) statusEl.textContent = 'Live fan-token prices are unavailable right now — please try again shortly.'; });
 
-  // Click / keyboard to expand a token's price chart.
+  // Row click / keyboard expands a token's chart; the compare checkbox is exempt.
+  function expandFrom(e) {
+    if (e.target.closest && e.target.closest('.x-ft-pick')) return null;
+    return e.target.closest ? e.target.closest('.x-ft-row') : null;
+  }
   tbody.addEventListener('click', function (e) {
-    var tr = e.target.closest ? e.target.closest('.x-ft-row') : null; if (!tr) return;
+    var tr = expandFrom(e); if (!tr) return;
     toggle(tr); tr.setAttribute('aria-expanded', tr.classList.contains('x-open') ? 'true' : 'false');
   });
   tbody.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    var tr = e.target.closest ? e.target.closest('.x-ft-row') : null; if (!tr) return;
+    var tr = expandFrom(e); if (!tr) return;
     e.preventDefault(); toggle(tr); tr.setAttribute('aria-expanded', tr.classList.contains('x-open') ? 'true' : 'false');
   });
+  tbody.addEventListener('change', function (e) {
+    var cb = e.target; if (!cb || cb.type !== 'checkbox' || !cb.getAttribute('data-id')) return;
+    var ok = setPick(cb.getAttribute('data-id'), cb.getAttribute('data-name'), cb.checked);
+    if (!ok) cb.checked = false; // compare is full (max five)
+  });
+
+  if (cmp) {
+    cmp.querySelectorAll('.x-ftc-ranges .x-range').forEach(function (b) {
+      b.addEventListener('click', function () {
+        cmp.querySelectorAll('.x-ftc-ranges .x-range').forEach(function (x) { x.classList.remove('active'); });
+        b.classList.add('active'); cmpDays = +b.getAttribute('data-days'); cmpLabel = b.textContent; cmpBuild();
+      });
+    });
+    var clr = document.getElementById('xFtcClear');
+    if (clr) clr.addEventListener('click', function () {
+      picked.slice().forEach(function (p) { syncRow(p.id, false); });
+      picked = []; cmpBuild();
+    });
+    cmpLegend.addEventListener('click', function (e) {
+      var id = e.target.getAttribute && e.target.getAttribute('data-rm'); if (!id) return;
+      setPick(id, '', false);
+    });
+  }
 })();

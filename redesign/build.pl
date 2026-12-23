@@ -1144,11 +1144,45 @@ render_page(out=>"join.html", active=>"join",
     for my $p ("assets/img/exchange/logos/$r->{slug}.png","assets/img/exchange/logos/$r->{slug}.svg") { return $p if -e $p; }
     return '';
   };
-  my $badge = sub {
-    my($r)=@_; my $logo=$xlogo->($r);
-    return $logo ? '<img class="x-logo" src="/'.$logo.'?v='.fver($logo).'" alt="" width="30" height="30">'
-                 : '<span class="x-mono">'.esc($r->{mono}||mono($r->{name})).'</span>';
+  # Official domains, slug -> domain. Used only as a fallback when no local logo
+  # exists: the crest is then hot-linked live from Google's favicon CDN (same
+  # idea as the Fan Tokens hot-linking CoinGecko). We never host the trademarked
+  # image ourselves. Any slug missing here (or whose CDN icon fails) shows its
+  # lettered badge instead.
+  my %logodomain = (
+    'manchester-united'=>'manutd.com', 'juventus'=>'juventus.com', 'as-roma'=>'asroma.com',
+    'lazio'=>'sslazio.it', 'borussia-dortmund'=>'bvb.de', 'ajax'=>'ajax.nl',
+    'benfica'=>'slbenfica.pt', 'sporting-cp'=>'sporting.pt', 'fc-porto'=>'fcporto.pt',
+    'celtic'=>'celticfc.com', 'fenerbahce'=>'fenerbahce.org',
+    'besiktas'=>'bjk.com.tr', 'trabzonspor'=>'trabzonspor.org.tr', 'fc-kobenhavn'=>'fck.dk',
+    'brondby'=>'brondby.com', 'silkeborg'=>'silkeborgif.com', 'aarhus-agf'=>'agf.dk',
+    'aab-aalborg'=>'aabsport.dk',
+    'comcast'=>'comcast.com', 'paramount'=>'paramount.com', 'fubotv'=>'fubo.tv',
+    'walt-disney'=>'thewaltdisneycompany.com',
+    'jd-sports'=>'jdsports.co.uk', 'under-armour'=>'underarmour.com', 'on-holding'=>'on.com',
+    'flutter'=>'flutter.com', 'entain'=>'entaingroup.com', 'draftkings'=>'draftkings.com',
+    'super-group'=>'sghc.com', 'evoke'=>'evokeplc.com', 'electronic-arts'=>'ea.com',
+    'spotify'=>'spotify.com', 'playtech'=>'playtech.com',
+    'live-nation'=>'livenationentertainment.com', 'vivid-seats'=>'vividseats.com',
+  );
+  # Returns ($src, $is_local). $src is '' when nothing is available.
+  my $logosrc = sub {
+    my($r)=@_;
+    my $p = $xlogo->($r);
+    return ('/'.$p.'?v='.fver($p), 1) if $p;
+    my $d = $logodomain{$r->{slug}//''};
+    return ('https://www.google.com/s2/favicons?domain='.$d.'&sz=128', 0) if $d;
+    return ('', 0);
   };
+  my $logo_img = sub { # ($r, css_class, size) -> <img> or mono <span>
+    my($r,$cls,$sz)=@_;
+    my($src,$loc)=$logosrc->($r);
+    return '<img class="'.$cls.'" src="'.$src.'" alt="" width="'.$sz.'" height="'.$sz.'"'
+         . ($loc ? '' : ' referrerpolicy="no-referrer" loading="lazy"').'>' if $src;
+    my $extra = $cls eq 'x-logo' ? '' : ' style="width:'.$sz.'px;height:'.$sz.'px;flex:0 0 '.$sz.'px;font-size:18px"';
+    return '<span class="'.($cls eq 'x-logo' ? 'x-mono' : $cls.' x-mono').'"'.$extra.'>'.esc($r->{mono}||mono($r->{name})).'</span>';
+  };
+  my $badge = sub { my($r)=@_; return $logo_img->($r,'x-logo',30); };
   my $namecell = sub { my($r)=@_; my $nm=esc($r->{name});
     return '<a class="x-co-name" href="/exchange/'.esc_attr($r->{slug}).'">'.$nm.'</a>' if $r->{tradable};
     return $r->{entitySlug} ? '<a class="x-co-name" href="/entities/'.$r->{entitySlug}.'">'.$nm.'</a>'
@@ -1226,9 +1260,7 @@ render_page(out=>"join.html", active=>"join",
 
   # ---- Per-stock detail pages: /exchange/<slug> ----
   my %layername = map { $_->{n} => $_->{name} } @{$X->{layers}};
-  my $dbadge = sub { my($r)=@_; my $logo=$xlogo->($r);
-    return $logo ? '<img class="x-d-logo" src="/'.$logo.'?v='.fver($logo).'" alt="" width="54" height="54">'
-                 : '<span class="x-d-logo x-mono" style="width:54px;height:54px;flex:0 0 54px;font-size:18px">'.esc($r->{mono}||mono($r->{name})).'</span>'; };
+  my $dbadge = sub { my($r)=@_; return $logo_img->($r,'x-d-logo',54); };
   for my $r (@{$X->{constituents}}) {
     next unless $r->{tradable};
     my $lname = $layername{$r->{layer}} || '';

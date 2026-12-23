@@ -98,8 +98,8 @@
    =========================================================================== */
 (function () {
   var SVGNS = 'http://www.w3.org/2000/svg';
-  var RANGE_PTS = { '1M': 22, '3M': 66, '6M': 130, '1Y': 252, '5Y': 260, 'Max': 300 };
-  var RANGE_DAYS = { '1M': 30, '3M': 91, '6M': 182, '1Y': 365, '5Y': 1825, 'Max': 3650 };
+  var RANGE_PTS = { '1D': 27, '1W': 35, '1M': 22, '3M': 66, '6M': 130, '1Y': 252, '5Y': 260, 'Max': 300 };
+  var RANGE_DAYS = { '1D': 1, '1W': 7, '1M': 30, '3M': 91, '6M': 182, '1Y': 365, '5Y': 1825, 'Max': 3650 };
   var PALETTE = ['#0C3028', '#2563A8', '#C2772A', '#6D4C9F', '#1E7A4D', '#B23B30'];
 
   function hash(str) { var h = 0; for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0; return h; }
@@ -128,6 +128,7 @@
   function fmtDate(ms, rangeKey) {
     var d = new Date(ms);
     var mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+    if (rangeKey === '1D') return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
     if (rangeKey === '5Y' || rangeKey === 'Max') return mon + ' ’' + String(d.getFullYear()).slice(2);
     return d.getDate() + ' ' + mon;
   }
@@ -267,37 +268,82 @@
   (function () {
     var root = document.querySelector('[data-x-compare]'); if (!root) return;
     var chartEl = document.getElementById('xCmpChart'), legend = document.getElementById('xCmpLegend');
+    var input = document.getElementById('xCmpSearch'), results = document.getElementById('xCmpResults');
+    var uni = []; try { uni = JSON.parse(document.getElementById('xCmpUniverse').textContent); } catch (e) {}
+    var byslug = {}; uni.forEach(function (u) { byslug[u.slug] = u; });
     var chart = new Chart(chartEl, { rebase: true });
-    var picked = [], rangeKey = '1Y';
+    var picked = [], rangeKey = '1Y', MAX = 6;
+
     function build() {
-      if (!picked.length) { chartEl.querySelector('.x-chart-svg').innerHTML = ''; legend.innerHTML = '<span class="x-stat-k">Pick names below to compare.</span>'; return; }
+      if (!picked.length) {
+        chartEl.querySelector('.x-chart-svg').innerHTML = '';
+        legend.innerHTML = '<span class="x-stat-k">Search a name above, or pick a quick compare.</span>';
+        return;
+      }
       var sl = picked.map(function (p, i) { return { label: p.ticker, color: PALETTE[i % PALETTE.length], cur: p.cur, points: series(p.slug, p.px, rangeKey) }; });
       chart.set(sl, rangeKey);
       legend.innerHTML = sl.map(function (s, i) {
         var pts = s.points, change = (pts[pts.length - 1].v / pts[0].v - 1) * 100;
         return '<span class="x-cmp-leg"><span class="sw" style="background:' + s.color + '"></span>' + picked[i].name
           + ' <span class="v ' + (change >= 0 ? 'x-up' : 'x-down') + '">' + (change >= 0 ? '+' : '−') + Math.abs(change).toFixed(1) + '%</span>'
-          + '<span class="x" data-rm="' + i + '">×</span></span>';
+          + '<span class="x" data-rm="' + i + '" title="Remove">×</span></span>';
       }).join('');
     }
-    wireRanges(root, function (r) { rangeKey = r; build(); });
-    root.querySelectorAll('.x-chip').forEach(function (chip) {
-      chip.addEventListener('click', function () {
-        var slug = chip.getAttribute('data-slug'), on = chip.classList.toggle('on');
-        if (on) { if (picked.length >= 6) { chip.classList.remove('on'); return; } picked.push({ slug: slug, px: parseFloat(chip.getAttribute('data-px')), cur: chip.getAttribute('data-cur'), ticker: chip.getAttribute('data-ticker'), name: chip.getAttribute('data-name') }); }
-        else { picked = picked.filter(function (p) { return p.slug !== slug; }); }
+    function add(slug) {
+      var u = byslug[slug]; if (!u) return;
+      if (picked.some(function (p) { return p.slug === slug; })) return;
+      if (picked.length >= MAX) return;
+      picked.push(u); build();
+    }
+    function remove(slug) { picked = picked.filter(function (p) { return p.slug !== slug; }); build(); }
+
+    // type-ahead search
+    function renderResults(q) {
+      q = (q || '').trim().toLowerCase();
+      if (!q) { results.classList.remove('on'); results.innerHTML = ''; return; }
+      var hits = uni.filter(function (u) {
+        return !picked.some(function (p) { return p.slug === u.slug; }) &&
+          (u.name.toLowerCase().indexOf(q) >= 0 || u.ticker.toLowerCase().indexOf(q) >= 0);
+      }).slice(0, 8);
+      if (!hits.length) { results.innerHTML = '<div class="x-cmp-nores">No match</div>'; results.classList.add('on'); return; }
+      results.innerHTML = hits.map(function (u) {
+        return '<div class="x-cmp-opt" data-slug="' + u.slug + '"><span class="n">' + u.name + '</span><span class="t">' + u.ticker + (u.kind === 'index' ? '' : ' · ' + u.ex) + '</span></div>';
+      }).join('');
+      results.classList.add('on');
+    }
+    input.addEventListener('input', function () { renderResults(input.value); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { var first = results.querySelector('.x-cmp-opt'); if (first) { add(first.getAttribute('data-slug')); input.value = ''; renderResults(''); } }
+      else if (e.key === 'Escape') { input.value = ''; renderResults(''); }
+    });
+    results.addEventListener('mousedown', function (e) {
+      var opt = e.target.closest ? e.target.closest('.x-cmp-opt') : null; if (!opt) return;
+      e.preventDefault(); add(opt.getAttribute('data-slug')); input.value = ''; renderResults('');
+    });
+    document.addEventListener('click', function (e) { if (!root.querySelector('.x-cmp-searchbar').contains(e.target)) { results.classList.remove('on'); } });
+
+    // presets
+    root.querySelectorAll('.x-preset').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        root.querySelectorAll('.x-preset').forEach(function (b) { b.classList.remove('on'); });
+        btn.classList.add('on');
+        picked = []; btn.getAttribute('data-preset').split(',').forEach(function (s) { if (byslug[s] && picked.length < MAX) picked.push(byslug[s]); });
         build();
       });
     });
+    // remove via legend ×
     legend.addEventListener('click', function (e) {
       var rm = e.target.getAttribute && e.target.getAttribute('data-rm'); if (rm == null) return;
-      var p = picked[+rm]; if (!p) return;
-      var chip = root.querySelector('.x-chip[data-slug="' + p.slug + '"]'); if (chip) chip.classList.remove('on');
-      picked.splice(+rm, 1); build();
+      var p = picked[+rm]; if (p) remove(p.slug);
+      root.querySelectorAll('.x-preset').forEach(function (b) { b.classList.remove('on'); });
     });
-    // preselect from ?a=slug
+
+    wireRanges(root, function (r) { rangeKey = r; build(); });
+
+    // preselect from ?a=slug, else open on a popular quick-compare
     var m = location.search.match(/[?&]a=([^&]+)/);
-    if (m) { var c = root.querySelector('.x-chip[data-slug="' + decodeURIComponent(m[1]) + '"]'); if (c) c.click(); }
+    if (m) { add(decodeURIComponent(m[1])); }
+    else { var def = root.querySelector('.x-preset'); if (def) def.click(); }
     build();
   })();
 })();

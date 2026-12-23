@@ -137,6 +137,23 @@
 .x-foot-note{margin:40px 0 70px;font-family:var(--sans);font-size:12px;color:var(--ink-3);border-top:1px solid var(--line);padding-top:18px}
 
 /* ---------- Compare ---------- */
-.x-cmp-pick{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
-.x-chip{font-family:var(--sans);font-size:12.5px;padding:5px 10px;border:1px solid var(--line);border-radius:var(--radius);cursor:pointer;background:transparent;color:var(--ink-2)}
-.x-chip.on{background:var(--green);color:#F2EDE3;border-color:var(--green)}
+.x-cmp-searchbar{position:relative;margin:20px 0 14px;max-width:440px}
+.x-cmp-search{width:100%;font-family:var(--sans);font-size:14px;padding:11px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--paper);color:var(--ink);box-sizing:border-box}
+.x-cmp-search:focus{outline:none;border-color:var(--green)}
+:root[data-theme="dark"] .x-cmp-search:focus{border-color:var(--sage)}
+.x-cmp-search::placeholder{color:var(--ink-3)}
+.x-cmp-results{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 28px rgba(0,0,0,.12);z-index:5;max-height:300px;overflow:auto;display:none}
+.x-cmp-results.on{display:block}
+.x-cmp-opt{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:9px 13px;cursor:pointer;border-bottom:1px solid var(--line-soft)}
+.x-cmp-opt:last-child{border-bottom:none}
+.x-cmp-opt:hover{background:var(--green-tint)}
+.x-cmp-opt .n{font-family:var(--sans);font-size:13.5px;color:var(--ink);font-weight:500}
+.x-cmp-opt .t{font-family:var(--sans);font-size:11.5px;color:var(--ink-3);white-space:nowrap}
+.x-cmp-nores{padding:11px 13px;font-family:var(--sans);font-size:13px;color:var(--ink-3)}
+.x-cmp-presets-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 6px}
+.x-cmp-presets-lab{font-family:var(--sans);font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
+.x-cmp-presets{display:flex;flex-wrap:wrap;gap:7px}
+.x-preset{font-family:var(--sans);font-size:12.5px;padding:5px 11px;border:1px solid var(--line);border-radius:var(--radius);cursor:pointer;background:transparent;color:var(--ink-2)}
+.x-preset:hover{border-color:var(--ink-2);color:var(--ink)}
+.x-preset.on{background:var(--green);color:#F2EDE3;border-color:var(--green)}
+:root[data-theme="dark"] .x-preset.on{color:#14120D}

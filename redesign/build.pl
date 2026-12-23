@@ -1241,7 +1241,7 @@ render_page(out=>"join.html", active=>"join",
       .'<div class="x-d-head">'.$dbadge->($r).'<div><h1 class="x-d-name">'.esc($r->{name}).'</h1><div class="x-d-meta">'.$meta.'</div></div></div>'
       .'<div class="x-d-quote"><span class="x-d-px x-num">'.$fmtpx->($r->{currency},$r->{sample}).'</span><span class="x-d-chg x-num"></span><span class="x-d-asof">Delayed &middot; sample</span></div>'
       .'<div class="x-ranges" role="tablist">'
-      .join('', map { '<button class="x-range'.($_ eq '1Y'?' active':'').'" data-range="'.$_.'">'.$_.'</button>' } qw(1M 3M 6M 1Y 5Y Max))
+      .join('', map { '<button class="x-range'.($_ eq '1Y'?' active':'').'" data-range="'.$_.'">'.$_.'</button>' } qw(1D 1W 1M 3M 6M 1Y 5Y Max))
       .'</div>'
       .'<div class="x-chart" id="xChart"><svg class="x-chart-svg" width="100%" height="100%" preserveAspectRatio="none"></svg><div class="x-cross-label"></div></div>'
       .'<div class="x-stats">'.$stats.'</div>'
@@ -1261,22 +1261,35 @@ render_page(out=>"join.html", active=>"join",
 
   # ---- Compare tool: /exchange/compare ----
   my @opts = sort { lc($a->{name}) cmp lc($b->{name}) } grep { $_->{tradable} } @{$X->{constituents}};
-  my $chips = join('', map {
-    '<button class="x-chip" data-slug="'.esc_attr($_->{slug}).'" data-px="'.$_->{sample}.'" data-cur="'.esc_attr($_->{currency}).'" data-ticker="'.esc_attr($_->{ticker}).'" data-name="'.esc_attr($_->{name}).'">'.esc($_->{name}).'</button>'
-  } @opts);
+  # Searchable universe for the type-ahead: every listed name + the benchmarks.
+  my @uni;
+  for my $r (@opts) { push @uni, { slug=>$r->{slug}, name=>$r->{name}, ticker=>$r->{ticker}, cur=>$r->{currency}, px=>$r->{sample}+0, kind=>'stock', ex=>$r->{exchange} }; }
+  for my $b (@{$X->{benchmarks}}) { push @uni, { slug=>$b->{slug}, name=>$b->{name}, ticker=>$b->{ticker}, cur=>'', px=>$b->{sample}+0, kind=>'index', ex=>'Benchmark index' }; }
+  my $unijson = JSON::PP->new->canonical->encode(\@uni);
+  my @presets = (
+    ['Istanbul Three','galatasaray,fenerbahce,besiktas'],
+    ['Serie A listed','juventus,as-roma,lazio'],
+    ['Lisbon giants','benfica,fc-porto,sporting-cp'],
+    ['Danish league','fc-kobenhavn,brondby,aarhus-agf,aab-aalborg'],
+    ['Betting giants','flutter,entain,draftkings,super-group'],
+    ['Kit wars','adidas,nike,puma'],
+    ['Clubs vs S&P 500','manchester-united,juventus,borussia-dortmund,sp-500'],
+  );
+  my $presets_html = join('', map { '<button class="x-preset" data-preset="'.$_->[1].'">'.esc($_->[0]).'</button>' } @presets);
   my $cbody =
     '<section class="x-wrap x-hero" style="padding-bottom:0">'
     .'<a class="x-back" href="/exchange" style="margin-top:0">&larr; The Exchange</a>'
     .'<h1 class="x-title" style="font-size:clamp(28px,3.6vw,40px)">Compare</h1>'
-    .'<p class="x-dek">Pick any two or more listed names to overlay their performance, rebased to 100 at the start of the range.</p>'
+    .'<p class="x-dek">Overlay any names &mdash; clubs, kit makers, broadcasters, betting houses &mdash; or an index, rebased to 100 at the start of the range.</p>'
     .'</section>'
     .'<section class="x-wrap" data-x-compare>'
-    .'<div class="x-ranges" role="tablist">'.join('', map { '<button class="x-range'.($_ eq '1Y'?' active':'').'" data-range="'.$_.'">'.$_.'</button>' } qw(3M 6M 1Y 5Y Max)).'</div>'
+    .'<div class="x-cmp-searchbar"><input type="text" class="x-cmp-search" id="xCmpSearch" placeholder="Search a company or index to add&hellip;" autocomplete="off" aria-label="Search to add a company or index"><div class="x-cmp-results" id="xCmpResults" role="listbox"></div></div>'
+    .'<div class="x-cmp-presets-row"><span class="x-cmp-presets-lab">Quick compares</span><div class="x-cmp-presets">'.$presets_html.'</div></div>'
+    .'<div class="x-ranges" role="tablist">'.join('', map { '<button class="x-range'.($_ eq '1Y'?' active':'').'" data-range="'.$_.'">'.$_.'</button>' } qw(1W 1M 3M 6M 1Y 5Y Max)).'</div>'
     .'<div class="x-chart" id="xCmpChart"><svg class="x-chart-svg" width="100%" height="100%" preserveAspectRatio="none"></svg><div class="x-cross-label"></div></div>'
     .'<div class="x-cmp-legend" id="xCmpLegend"></div>'
-    .'<p class="x-stat-k" style="margin:24px 0 8px">Add names</p>'
-    .'<div class="x-cmp-pick">'.$chips.'</div>'
     .'<p class="x-foot-note">Rebased performance from sample data until the live feed is switched on. Delayed / end-of-day &mdash; not investment advice.</p>'
+    .'<script type="application/json" id="xCmpUniverse">'.$unijson.'</script>'
     .'</section>'
     .'<script defer src="/assets/exchange.js?v='.$EXIXVER.'"></script>';
   utf8::encode($cbody);

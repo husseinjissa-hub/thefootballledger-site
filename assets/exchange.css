@@ -71,6 +71,17 @@
 .x-ih-chg{font-family:var(--sans);font-size:15px;font-weight:600}
 .x-chart-sm{height:120px;border:none;background:transparent}
 .x-index-hero .x-cross-label{top:4px}
+/* Index methodology disclosure */
+.x-ih-method{grid-column:1 / -1;margin:16px 0 0;border-top:1px solid var(--line-soft)}
+.x-ih-method>summary{list-style:none;cursor:pointer;font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:.02em;color:var(--ink-3);padding:12px 0 0;display:flex;align-items:center;gap:8px;user-select:none}
+.x-ih-method>summary::-webkit-details-marker{display:none}
+.x-ih-method>summary::before{content:"+";font-size:15px;line-height:1;color:var(--sage);font-weight:700}
+.x-ih-method[open]>summary::before{content:"\2212"}
+.x-ih-method>summary:hover{color:var(--ink)}
+.x-ih-method-body{font-family:var(--sans);font-size:13.5px;line-height:1.6;color:var(--ink-2);max-width:64ch;padding:10px 0 2px}
+.x-ih-method-body p{margin:0 0 9px}
+.x-ih-method-body p:last-child{margin:0}
+.x-ih-method-body strong{color:var(--ink);font-weight:600}
 
 /* ---------- Movers ---------- */
 .x-movers{margin:38px 0 0}

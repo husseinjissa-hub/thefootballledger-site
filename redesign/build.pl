@@ -1230,19 +1230,27 @@ render_page(out=>"join.html", active=>"join",
     $groups_html .= $head_html.'<table class="x-table"><thead><tr><th class="l">Company</th><th class="l">Ticker</th><th>Price</th><th class="hide-sm">Change</th><th>% Change</th><th class="hide-sm">7d</th></tr></thead><tbody>'.$tbody.'</tbody></table></div>';
   }
 
+  my $n_listed = scalar(grep { $_->{tradable} } @{$X->{constituents}});
+  my %exchset; $exchset{$_->{exchange}}=1 for grep { $_->{tradable} && $_->{exchange} } @{$X->{constituents}};
+  my $n_exch = scalar(keys %exchset);
+
   my $xbody =
     '<section class="x-wrap x-hero">'
     .'<div class="x-eyebrow">The Exchange</div>'
     .'<h1 class="x-title">The money moving <em>the game.</em></h1>'
     .'<p class="x-dek">Every publicly-traded company in the business of football, in one place &mdash; the clubs, the capital firms, the broadcasters, the kit makers and sponsors, the data and tech companies and the venue operators. Grouped by the Ledger&rsquo;s nine layers.</p>'
-    .'<div class="x-status"><span class="x-dot"></span> <span>Delayed quotes &middot; sample prices until the live feed is switched on</span></div>'
+    .'<div class="x-status"><span class="x-dot"></span> <span>Delayed end-of-day prices &middot; refreshed daily</span></div>'
     .'</section>'
     .'<section class="x-wrap">'.$subnav->('Markets').'</section>'
     .'<section class="x-wrap"><div class="x-index-hero" data-x-index-hero>'
     .'<div class="x-ih-side"><div class="x-ih-label">The Football Ledger Index</div><div class="x-ih-sub">Equal-weight &middot; all listed names</div>'
     .'<div class="x-ih-fig"><span class="x-ih-val x-num">&mdash;</span><span class="x-ih-chg x-num"></span></div></div>'
     .'<div class="x-ih-chart x-chart x-chart-sm" id="xIndexChart"><svg class="x-chart-svg" width="100%" height="100%" preserveAspectRatio="none"></svg><div class="x-cross-label"></div></div>'
-    .'</div></section>'
+    .'</div>'
+    .'<details class="x-ih-method"><summary>How the index is built</summary>'
+    .'<div class="x-ih-method-body"><p>The <strong>Football Ledger Index</strong> tracks all '.$n_listed.' publicly-listed football companies &mdash; across '.$n_exch.' exchanges &mdash; as a single market, so you can see how football&rsquo;s listed economy moves as a whole.</p>'
+    .'<p>It is <strong>equal-weighted</strong>: every company counts the same, so the index reflects the whole group rather than being dominated by the largest names. Each member is rebased to 100 at the start of the window, and the index is the average of those rebased lines, shown on a base of 1,000. Built from delayed end-of-day prices.</p></div></details>'
+    .'</section>'
     .'<section class="x-wrap" data-x-index>'
     .'<div class="x-cards">'.$cards_html.'</div>'
     .'<div class="x-movers" id="xMovers"></div>'

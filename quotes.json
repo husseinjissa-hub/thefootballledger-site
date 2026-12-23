@@ -794,6 +794,32 @@
                        "currency":  "USD",
                        "asof":  "2026-12-23",
                        "symbol":  "EURUSD=X"
+                   },
+                   {
+                       "slug":  "warner-bros-discovery",
+                       "ticker":  "WBD",
+                       "bench":  false,
+                       "price":  30.95,
+                       "pct":  null,
+                       "prevClose":  null,
+                       "weekAgo":  null,
+                       "monthAgo":  null,
+                       "currency":  "USD",
+                       "asof":  "2026-10-05",
+                       "symbol":  "WBD"
+                   },
+                   {
+                       "slug":  "electronic-arts",
+                       "ticker":  "EA",
+                       "bench":  false,
+                       "price":  209.7,
+                       "pct":  null,
+                       "prevClose":  null,
+                       "weekAgo":  null,
+                       "monthAgo":  null,
+                       "currency":  "USD",
+                       "asof":  "2026-08-04",
+                       "symbol":  "EA"
                    }
                ]
 }

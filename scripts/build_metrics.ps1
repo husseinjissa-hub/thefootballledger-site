@@ -48,7 +48,7 @@ $idxD = BuildIndex $daily  'day'
 # write index history (reuse last ts of each key via key->date midday epoch)
 function KeyToEpoch($k){ return [int64]([DateTimeOffset]::new([datetime]::ParseExact($k,'yyyy-MM-dd',$null),[TimeSpan]::Zero)).ToUnixTimeSeconds() }
 $idxHist=[pscustomobject]@{ slug='fl-index'; ticker='FLX'; currency='';
-  d=@($idxD|ForEach-Object{ @((KeyToEpoch $_.k),$_.c) }); w=@($idxW|ForEach-Object{ @((KeyToEpoch $_.k),$_.c) }) }
+  d=@($idxD|ForEach-Object{ ,@((KeyToEpoch $_.k),$_.c) }); w=@($idxW|ForEach-Object{ ,@((KeyToEpoch $_.k),$_.c) }) }
 [System.IO.File]::WriteAllText((Join-Path $histDir 'fl-index.json'), ($idxHist|ConvertTo-Json -Depth 6 -Compress), (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ("INDEX d={0} w={1}  latest weekly level={2}" -f $idxD.Count,$idxW.Count, $idxW[$idxW.Count-1].c)
 
@@ -94,3 +94,40 @@ foreach($sl in $stockSlugs){
 $doc=[pscustomobject]@{ updated=(Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); metrics=$metrics }
 [System.IO.File]::WriteAllText((Join-Path $site 'metrics.json'), ($doc|ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
 Write-Host "WROTE metrics.json ($($metrics.Count))"
+
+# ---- Patch quotes.json: fill any tradable missing a live quote (Yahoo's quote
+# endpoint is flaky for a few names) from its real daily history last close, so
+# the movers/table never fall back to seeded sample numbers. ----
+$qpath = Join-Path $site 'quotes.json'
+if (Test-Path $qpath) {
+  $q = Get-Content $qpath -Raw -Encoding UTF8 | ConvertFrom-Json
+  $have = @{}; foreach($x in $q.quotes){ $have[$x.slug]=$true }
+  $meta = @{}; foreach($r in $j.constituents){ if($r.tradable){ $meta[$r.slug]=$r } }
+  $list = New-Object System.Collections.Generic.List[object]
+  foreach($x in $q.quotes){ $list.Add($x) }
+  $added = 0
+  foreach($sl in $stockSlugs){
+    if($have[$sl]){ continue }
+    $d=$daily[$sl]; if(-not $d -or $d.Count -lt 1){ $d=$weekly[$sl] }
+    if(-not $d -or $d.Count -lt 1){ continue }
+    $d=@($d|Sort-Object t); $last=$d[$d.Count-1].c; if(-not $last){ continue }
+    $m=$meta[$sl]; if(-not $m){ continue }
+    $asof=([DateTimeOffset]::FromUnixTimeSeconds([int64]$d[$d.Count-1].t)).UtcDateTime.ToString('yyyy-MM-dd')
+    $obj=[ordered]@{ slug=$sl; ticker=$m.ticker; bench=$false; price=[Math]::Round($last,4) }
+    if($d.Count -ge 2 -and $d[$d.Count-2].c){
+      $prev=$d[$d.Count-2].c
+      $obj.pct=[Math]::Round((($last/$prev)-1)*100,2); $obj.prevClose=[Math]::Round($prev,4)
+      $obj.weekAgo=[Math]::Round($d[[Math]::Max(0,$d.Count-6)].c,4); $obj.monthAgo=[Math]::Round($d[[Math]::Max(0,$d.Count-22)].c,4)
+    } else {
+      # single data point — real price but no series, so no day move
+      $obj.pct=$null; $obj.prevClose=$null; $obj.weekAgo=$null; $obj.monthAgo=$null
+    }
+    $obj.currency=$m.currency; $obj.asof=$asof; $obj.symbol=$m.providerSymbol
+    $list.Add([pscustomobject]$obj); $added++
+  }
+  if($added -gt 0){
+    $q.quotes = $list
+    [System.IO.File]::WriteAllText($qpath, ($q|ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
+    Write-Host "Patched quotes.json: +$added from history ($($list.Count) total)"
+  }
+}

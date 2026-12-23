@@ -55,16 +55,28 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
   function hydrateRow(tr, quote) {
     var slug = tr.getAttribute('data-slug');
     var cur = tr.getAttribute('data-cur');
-    var px = quote ? quote.price : parseFloat(tr.getAttribute('data-px'));
-    var pct = quote ? (quote.pct != null ? quote.pct : quote.changePct) : seededPct(slug);
+    var hasPx = quote && quote.price != null;
+    var px = hasPx ? quote.price : parseFloat(tr.getAttribute('data-px'));
+    var pct = (quote && quote.pct != null) ? quote.pct : null;
+    var layer = tr.getAttribute('data-layer');
+
+    var pxCell = tr.querySelector('.x-px'); if (pxCell) pxCell.textContent = money(cur, px);
+
+    // No real day move (price-only name, or quotes unavailable): show the price
+    // but a neutral "—" change, and keep it out of movers and the scope averages.
+    if (pct == null) {
+      var absN = tr.querySelector('.x-chgabs'); if (absN) { absN.textContent = '—'; absN.className = 'x-num x-chgabs'; }
+      var chgN = tr.querySelector('.x-chg'); if (chgN) { chgN.textContent = '—'; chgN.className = 'x-chg'; }
+      var spN = tr.querySelector('.x-spark-cell'); if (spN) spN.innerHTML = '';
+      return;
+    }
+
     var up = pct >= 0;
     var prev = px / (1 + pct / 100);
     var abs = Math.abs(px - prev);
-    var layer = tr.getAttribute('data-layer');
     (byScope[layer] = byScope[layer] || []).push(pct);
     (byScope.all = byScope.all || []).push(pct);
 
-    var pxCell = tr.querySelector('.x-px'); if (pxCell) pxCell.textContent = money(cur, px);
     var absCell = tr.querySelector('.x-chgabs');
     if (absCell) { absCell.textContent = (up ? '+' : '−') + (abs >= 1 ? abs.toFixed(2) : abs.toFixed(3)); absCell.className = 'x-num x-chgabs ' + (up ? 'x-up' : 'x-down'); }
     var chg = tr.querySelector('.x-chg');
@@ -160,6 +172,46 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     return d.getDate() + ' ' + mon;
   }
   function el(name, attrs) { var e = document.createElementNS(SVGNS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+  // ---- Real price history (data/hist/<slug>.json: {d:[[ts_s,close]…] 1y daily, w:[…] 5y weekly}) ----
+  var histCache = {};
+  function loadHist(slug) {
+    if (histCache[slug]) return histCache[slug];
+    var p = fetch('/data/hist/' + encodeURIComponent(slug) + '.json', { headers: { accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .catch(function () { return null; });
+    histCache[slug] = p; return p;
+  }
+  // Points [{t:ms,v}] for a range from a history doc. Daily for ≤1Y, weekly for 5Y/Max.
+  function histPoints(doc, rangeKey) {
+    if (!doc) return null;
+    var useWeekly = (rangeKey === '5Y' || rangeKey === 'Max');
+    var arr = useWeekly ? doc.w : doc.d;
+    if ((!arr || arr.length < 2)) arr = (doc.w && doc.w.length >= 2) ? doc.w : doc.d;
+    if (!arr || arr.length < 2) return null;
+    var pts = arr.map(function (p) { return { t: p[0] * 1000, v: p[1] }; });
+    if (useWeekly) return pts;
+    if (rangeKey === '1D') return pts.slice(-2);
+    var days = RANGE_DAYS[rangeKey] || 365;
+    var cutoff = pts[pts.length - 1].t - days * 864e5;
+    var out = pts.filter(function (p) { return p.t >= cutoff; });
+    if (out.length < 2) out = pts.slice(-Math.max(2, Math.round(days / 7)));
+    return out;
+  }
+  // Resample a {t,v} series onto N evenly-spaced points over [t0,t1] (linear interp).
+  function resampleTo(pts, t0, t1, n) {
+    if (!pts || pts.length < 2 || t1 <= t0) return pts;
+    var out = [], j = 0;
+    for (var i = 0; i < n; i++) {
+      var t = t0 + (t1 - t0) * i / (n - 1);
+      while (j < pts.length - 2 && pts[j + 1].t < t) j++;
+      var a = pts[j], b = pts[j + 1] || a;
+      var f = (b.t === a.t) ? 0 : (t - a.t) / (b.t - a.t);
+      if (f < 0) f = 0; if (f > 1) f = 1;
+      out.push({ t: t, v: a.v + (b.v - a.v) * f });
+    }
+    return out;
+  }
 
   // Draw one or more series into `svg`. seriesList: [{label,color,points,cur}].
   // `rebase` true → index each series to 100 at its first point (compare view).
@@ -276,12 +328,15 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     }
     var color = document.documentElement.getAttribute('data-theme') === 'dark' ? '#84B090' : '#0C3028';
     var chart = new Chart(document.getElementById('xIndexChart'), {});
-    var s = indexSeries('1Y');
-    chart.set([{ label: 'FL', color: color, cur: '', points: s }], '1Y');
     var val = host.querySelector('.x-ih-val'), chg = host.querySelector('.x-ih-chg');
-    var last = s[s.length - 1].v, first = s[0].v, pc = (last / first - 1) * 100, up = pc >= 0;
-    if (val) val.textContent = last.toFixed(1);
-    if (chg) { chg.textContent = (up ? '▲ +' : '▼ −') + Math.abs(pc).toFixed(2) + '%  1Y'; chg.classList.add(up ? 'x-up' : 'x-down'); }
+    function render(points) {
+      chart.set([{ label: 'FL', color: color, cur: '', points: points }], '1Y');
+      var last = points[points.length - 1].v, first = points[0].v, pc = (last / first - 1) * 100, up = pc >= 0;
+      if (val) val.textContent = last.toFixed(1);
+      if (chg) { chg.textContent = (up ? '▲ +' : '▼ −') + Math.abs(pc).toFixed(2) + '%  1Y'; chg.classList.remove('x-up', 'x-down'); chg.classList.add(up ? 'x-up' : 'x-down'); }
+    }
+    render(indexSeries('1Y')); // instant synthetic baseline; replaced by real data below
+    loadHist('fl-index').then(function (doc) { var rp = histPoints(doc, '1Y'); if (rp) render(rp); });
   })();
 
   // ---------------- Detail page ----------------
@@ -292,7 +347,10 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     var chart = new Chart(document.getElementById('xChart'), {});
     var color = '#0C3028';
     if (document.documentElement.getAttribute('data-theme') === 'dark') color = '#84B090';
-    function draw(rangeKey) { chart.set([{ label: root.getAttribute('data-ticker'), color: color, cur: cur, points: series(slug, px, rangeKey) }], rangeKey); }
+    var histDoc = null;
+    function pointsFor(rangeKey) { if (histDoc) { var rp = histPoints(histDoc, rangeKey); if (rp) return rp; } return series(slug, px, rangeKey); }
+    function curRange() { var on = root.querySelector('.x-range.active'); return on ? on.getAttribute('data-range') : '1Y'; }
+    function draw(rangeKey) { chart.set([{ label: root.getAttribute('data-ticker'), color: color, cur: cur, points: pointsFor(rangeKey) }], rangeKey); }
     wireRanges(root, draw); draw('1Y');
 
     // quote change + stats (sample: deterministic day move)
@@ -308,20 +366,47 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     setStat('x-st-range', money(cur, Math.min(px, prev)) + ' – ' + money(cur, Math.max(px, prev)));
     setStat('x-st-52', money(cur, lo) + ' – ' + money(cur, hi));
 
-    // Overlay real end-of-day data when available (shared promise from the
-    // index controller): real last close, real day move, real previous close,
-    // and re-anchor the chart to the real price. Full real history is the
-    // /api/history step; until then the chart shape is indicative but ends at
-    // the real close.
+    // Real price history: redraw the chart from actual closes and set a real
+    // 52-week range from the daily series.
+    loadHist(slug).then(function (doc) {
+      if (!doc) return;
+      histDoc = doc;
+      // A listing with only a single close has no real series — hide the chart
+      // and range buttons rather than drawing an indicative (synthetic) curve.
+      var enough = (doc.d && doc.d.length >= 2) || (doc.w && doc.w.length >= 2);
+      if (!enough) {
+        var cEl = document.getElementById('xChart'); if (cEl) cEl.style.display = 'none';
+        var rEl = root.querySelector('.x-ranges'); if (rEl) rEl.style.display = 'none';
+        setStat('x-st-52', '—');
+        return;
+      }
+      if (doc.d && doc.d.length) {
+        var lo2 = Infinity, hi2 = -Infinity, cut = doc.d[doc.d.length - 1][0] - 365 * 86400;
+        doc.d.forEach(function (p) { if (p[0] >= cut) { if (p[1] < lo2) lo2 = p[1]; if (p[1] > hi2) hi2 = p[1]; } });
+        if (isFinite(lo2) && isFinite(hi2)) setStat('x-st-52', money(cur, lo2) + ' – ' + money(cur, hi2));
+      }
+      draw(curRange());
+    });
+
+    // Overlay the live end-of-day quote (shared promise): real last close, day
+    // move, previous close and as-of date. The chart itself is drawn from the
+    // real history file above; this just keeps the headline quote in step with
+    // the latest snapshot.
     if (window.__xQuotes) window.__xQuotes.then(function (doc) {
       var q = (doc.quotes || []).filter(function (x) { return x.slug === slug; })[0];
       if (!q || q.price == null) return;
       px = q.price;
-      var rpct = (q.pct == null ? pct : q.pct), rup = rpct >= 0;
-      var rprev = (q.prevClose != null ? q.prevClose : px / (1 + rpct / 100)), rabs = Math.abs(px - rprev);
       var pxEl = root.querySelector('.x-d-px'); if (pxEl) pxEl.textContent = money(cur, px);
-      if (chg) { chg.textContent = (rup ? '▲ +' : '▼ −') + rabs.toFixed(2) + '  (' + (rup ? '+' : '−') + Math.abs(rpct).toFixed(2) + '%)'; chg.classList.remove('x-up', 'x-down'); chg.classList.add(rup ? 'x-up' : 'x-down'); }
-      setStat('x-st-prev', money(cur, rprev));
+      if (q.pct == null) {
+        // real price but no series — no day move to show
+        if (chg) { chg.textContent = '—'; chg.classList.remove('x-up', 'x-down'); }
+        setStat('x-st-prev', '—');
+      } else {
+        var rpct = q.pct, rup = rpct >= 0;
+        var rprev = (q.prevClose != null ? q.prevClose : px / (1 + rpct / 100)), rabs = Math.abs(px - rprev);
+        if (chg) { chg.textContent = (rup ? '▲ +' : '▼ −') + rabs.toFixed(2) + '  (' + (rup ? '+' : '−') + Math.abs(rpct).toFixed(2) + '%)'; chg.classList.remove('x-up', 'x-down'); chg.classList.add(rup ? 'x-up' : 'x-down'); }
+        setStat('x-st-prev', money(cur, rprev));
+      }
       var asofEl = root.querySelector('.x-d-asof'); if (asofEl && q.asof) asofEl.textContent = 'Close ' + q.asof;
       var on = root.querySelector('.x-range.active');
       draw(on ? on.getAttribute('data-range') : '1Y');
@@ -336,23 +421,36 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     var uni = []; try { uni = JSON.parse(document.getElementById('xCmpUniverse').textContent); } catch (e) {}
     var byslug = {}; uni.forEach(function (u) { byslug[u.slug] = u; });
     var chart = new Chart(chartEl, { rebase: true });
-    var picked = [], rangeKey = '1Y', MAX = 6;
+    var picked = [], rangeKey = '1Y', MAX = 6, buildSeq = 0;
 
     function build() {
+      updateURL();
       if (!picked.length) {
         chartEl.querySelector('.x-chart-svg').innerHTML = '';
         legend.innerHTML = '<span class="x-stat-k">Search a name above, or pick a quick compare.</span>';
         return;
       }
-      var sl = picked.map(function (p, i) { return { label: p.ticker, color: PALETTE[i % PALETTE.length], cur: p.cur, points: series(p.slug, p.px, rangeKey) }; });
-      chart.set(sl, rangeKey);
-      legend.innerHTML = sl.map(function (s, i) {
-        var pts = s.points, change = (pts[pts.length - 1].v / pts[0].v - 1) * 100;
-        return '<span class="x-cmp-leg"><span class="sw" style="background:' + s.color + '"></span>' + picked[i].name
-          + ' <span class="v ' + (change >= 0 ? 'x-up' : 'x-down') + '">' + (change >= 0 ? '+' : '−') + Math.abs(change).toFixed(1) + '%</span>'
-          + '<span class="x" data-rm="' + i + '" title="Remove">×</span></span>';
-      }).join('');
-      updateURL();
+      var snap = picked.slice(), rk = rangeKey, myseq = ++buildSeq;
+      Promise.all(snap.map(function (p) { return loadHist(p.slug); })).then(function (docs) {
+        if (myseq !== buildSeq) return; // a newer build superseded this one
+        // Real closes where we have them, synthetic fallback otherwise.
+        var raws = snap.map(function (p, i) { return (docs[i] && histPoints(docs[i], rk)) || series(p.slug, p.px, rk); });
+        // Align every series onto one grid so the chart (which zips by index)
+        // and the rebase-to-100 compare over a shared window.
+        var t0 = Math.max.apply(null, raws.map(function (r) { return r[0].t; }));
+        var t1 = Math.min.apply(null, raws.map(function (r) { return r[r.length - 1].t; }));
+        var aligned = (t1 > t0)
+          ? raws.map(function (r) { return resampleTo(r, t0, t1, 120); })
+          : raws.map(function (r) { return resampleTo(r, r[0].t, r[r.length - 1].t, 120); });
+        var sl = snap.map(function (p, i) { return { label: p.ticker, color: PALETTE[i % PALETTE.length], cur: p.cur, points: aligned[i] }; });
+        chart.set(sl, rk);
+        legend.innerHTML = sl.map(function (s, i) {
+          var pts = s.points, change = (pts[pts.length - 1].v / pts[0].v - 1) * 100;
+          return '<span class="x-cmp-leg"><span class="sw" style="background:' + s.color + '"></span>' + snap[i].name
+            + ' <span class="v ' + (change >= 0 ? 'x-up' : 'x-down') + '">' + (change >= 0 ? '+' : '−') + Math.abs(change).toFixed(1) + '%</span>'
+            + '<span class="x" data-rm="' + i + '" title="Remove">×</span></span>';
+        }).join('');
+      });
     }
     function updateURL() {
       var q = picked.map(function (p) { return p.slug; }).join(',');

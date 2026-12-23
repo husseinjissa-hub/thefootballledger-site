@@ -1155,7 +1155,7 @@ render_page(out=>"join.html", active=>"join",
   my $xlogo = sub {
     my($r)=@_;
     if ($r->{entitySlug}) { my $p=logo_path($r->{entitySlug}); return $p if $p; }
-    for my $p ("assets/img/exchange/logos/$r->{slug}.png","assets/img/exchange/logos/$r->{slug}.svg") { return $p if -e $p; }
+    for my $ext (qw(png svg jpg jpeg ico webp gif)) { my $p="assets/img/exchange/logos/$r->{slug}.$ext"; return $p if -e $p; }
     return '';
   };
   # Official domains, slug -> domain. Used only as a fallback when no local logo

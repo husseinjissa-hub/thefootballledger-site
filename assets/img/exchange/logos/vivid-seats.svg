@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny-ps" width="200" height="200" viewBox="0 0 200 200">
+  <title>Vivid Seats</title>
+  <g>
+    <rect width="200" height="200" fill="#04092C"/>
+    <polygon points="122.395,134.106 52.819,91.206 147.157,91.206 122.395,134.094  " fill="#0983B6"/>
+    <polygon points="170.621,50.596 52.819,91.206 147.157,91.206  " fill="#0951B6"/>
+    <polygon points="52.843,91.265 52.807,91.206 122.383,134.106 99.97,172.92  " fill="#13BDC3"/>
+    <polygon points="170.621,50.596 52.831,91.206 29.379,50.596  " fill="#CE3197"/>
+  </g>
+</svg>

@@ -29,13 +29,6 @@ const SYMBOLS =
    {
       "bench" : false,
       "cur" : "EUR",
-      "slug" : "as-roma",
-      "sym" : "ASR.MI",
-      "ticker" : "ASR"
-   },
-   {
-      "bench" : false,
-      "cur" : "EUR",
       "slug" : "lazio",
       "sym" : "SSL.MI",
       "ticker" : "SSL"
@@ -121,15 +114,8 @@ const SYMBOLS =
       "bench" : false,
       "cur" : "DKK",
       "slug" : "brondby",
-      "sym" : "BIF-B.CO",
+      "sym" : "BIF.CO",
       "ticker" : "BIF"
-   },
-   {
-      "bench" : false,
-      "cur" : "DKK",
-      "slug" : "silkeborg",
-      "sym" : "SIF.CO",
-      "ticker" : "SIF"
    },
    {
       "bench" : false,
@@ -347,6 +333,111 @@ const SYMBOLS =
       "slug" : "playtech",
       "sym" : "PTEC.L",
       "ticker" : "PTEC"
+   },
+   {
+      "bench" : false,
+      "cur" : "EUR",
+      "slug" : "fdj-united",
+      "sym" : "FDJU.PA",
+      "ticker" : "FDJU"
+   },
+   {
+      "bench" : false,
+      "cur" : "EUR",
+      "slug" : "lottomatica",
+      "sym" : "LTMC.MI",
+      "ticker" : "LTMC"
+   },
+   {
+      "bench" : false,
+      "cur" : "SEK",
+      "slug" : "betsson",
+      "sym" : "BETS-B.ST",
+      "ticker" : "BETS"
+   },
+   {
+      "bench" : false,
+      "cur" : "SEK",
+      "slug" : "kambi",
+      "sym" : "KAMBI.ST",
+      "ticker" : "KAMBI"
+   },
+   {
+      "bench" : false,
+      "cur" : "SEK",
+      "slug" : "better-collective",
+      "sym" : "BETCO.ST",
+      "ticker" : "BETCO"
+   },
+   {
+      "bench" : false,
+      "cur" : "USD",
+      "slug" : "gambling-com",
+      "sym" : "GAMB",
+      "ticker" : "GAMB"
+   },
+   {
+      "bench" : false,
+      "cur" : "EUR",
+      "slug" : "allwyn",
+      "sym" : "ALWN.AT",
+      "ticker" : "ALWN"
+   },
+   {
+      "bench" : false,
+      "cur" : "SEK",
+      "slug" : "catena-media",
+      "sym" : "CTM.ST",
+      "ticker" : "CTM"
+   },
+   {
+      "bench" : false,
+      "cur" : "SEK",
+      "slug" : "raketech",
+      "sym" : "RAKE.ST",
+      "ticker" : "RAKE"
+   },
+   {
+      "bench" : false,
+      "cur" : "USD",
+      "slug" : "codere-online",
+      "sym" : "CDRO",
+      "ticker" : "CDRO"
+   },
+   {
+      "bench" : false,
+      "cur" : "USD",
+      "slug" : "rush-street",
+      "sym" : "RSI",
+      "ticker" : "RSI"
+   },
+   {
+      "bench" : false,
+      "cur" : "EUR",
+      "slug" : "basicnet",
+      "sym" : "BAN.MI",
+      "ticker" : "BAN"
+   },
+   {
+      "bench" : false,
+      "cur" : "JPY",
+      "slug" : "konami",
+      "sym" : "9766.T",
+      "ticker" : "9766"
+   },
+   {
+      "bench" : false,
+      "cur" : "USD",
+      "slug" : "stubhub",
+      "sym" : "STUB",
+      "ticker" : "STUB"
+   },
+   {
+      "bench" : false,
+      "cur" : "EUR",
+      "slug" : "cts-eventim",
+      "sym" : "EVD.DE",
+      "ticker" : "EVD"
    },
    {
       "bench" : true,

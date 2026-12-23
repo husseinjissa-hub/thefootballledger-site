@@ -1237,7 +1237,7 @@ render_page(out=>"join.html", active=>"join",
   my $xbody =
     '<section class="x-wrap x-hero">'
     .'<div class="x-eyebrow">The Exchange</div>'
-    .'<h1 class="x-title">The money moving <em>the game.</em></h1>'
+    .'<h1 class="x-title">The football <em>financial market.</em></h1>'
     .'<p class="x-dek">Every publicly-traded company in the business of football, in one place &mdash; the clubs, the capital firms, the broadcasters, the kit makers and sponsors, the data and tech companies and the venue operators. Grouped by the Ledger&rsquo;s nine layers.</p>'
     .'<div class="x-status"><span class="x-dot"></span> <span>Delayed end-of-day prices &middot; refreshed daily</span></div>'
     .'</section>'

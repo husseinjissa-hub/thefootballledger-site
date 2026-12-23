@@ -1159,10 +1159,11 @@ render_page(out=>"join.html", active=>"join",
     return '';
   };
   # Official domains, slug -> domain. Used only as a fallback when no local logo
-  # exists: the crest is then hot-linked live from Google's favicon CDN (same
-  # idea as the Fan Tokens hot-linking CoinGecko). We never host the trademarked
-  # image ourselves. Any slug missing here (or whose CDN icon fails) shows its
-  # lettered badge instead.
+  # exists: the crest is then hot-linked live from DuckDuckGo's icon service
+  # (higher real-logo hit-rate than Google's favicon CDN, which returns blank
+  # generic marks for many finance tickers). We never host the trademarked image
+  # ourselves. Any slug missing here (or whose icon fails) shows its lettered
+  # badge instead (via the onerror fallback below).
   my %logodomain = (
     'manchester-united'=>'manutd.com', 'juventus'=>'juventus.com', 'as-roma'=>'asroma.com',
     'lazio'=>'sslazio.it', 'borussia-dortmund'=>'bvb.de', 'ajax'=>'ajax.nl',
@@ -1175,9 +1176,23 @@ render_page(out=>"join.html", active=>"join",
     'walt-disney'=>'thewaltdisneycompany.com',
     'jd-sports'=>'jdsports.co.uk', 'under-armour'=>'underarmour.com', 'on-holding'=>'on.com',
     'flutter'=>'flutter.com', 'entain'=>'entaingroup.com', 'draftkings'=>'draftkings.com',
-    'super-group'=>'sghc.com', 'evoke'=>'evokeplc.com', 'electronic-arts'=>'ea.com',
+    'super-group'=>'betway.com', 'evoke'=>'888.com', 'electronic-arts'=>'ea.com',
     'spotify'=>'spotify.com', 'playtech'=>'playtech.com',
     'live-nation'=>'livenationentertainment.com', 'vivid-seats'=>'vividseats.com',
+    # clubs / capital / media / commercial / tech without a local crest
+    'galatasaray'=>'galatasaray.org', 'lazio'=>'sslazio.it',
+    'netflix'=>'netflix.com', 'canal-plus'=>'canalplus.com', 'warner-bros-discovery'=>'wbd.com',
+    'paramount'=>'paramount.com', 'fubotv'=>'fubo.tv',
+    'adidas'=>'adidas.com', 'nike'=>'nike.com', 'puma'=>'puma.com',
+    'cvc-capital-partners'=>'cvc.com', 'apollo-global'=>'apollo.com', 'ares-management'=>'aresmgmt.com',
+    'genius-sports'=>'geniussports.com', 'sportradar'=>'sportradar.com', 'catapult'=>'catapultsports.com',
+    # betting & gaming + ticketing newcomers
+    'fdj-united'=>'groupefdj.com', 'lottomatica'=>'lottomaticagroup.com', 'betsson'=>'betssongroup.com',
+    'kambi'=>'kambi.com', 'better-collective'=>'bettercollective.com', 'gambling-com'=>'gambling.com',
+    'allwyn'=>'allwyn.com', 'catena-media'=>'catenamedia.com', 'raketech'=>'raketech.com',
+    'codere-online'=>'codere.com', 'rush-street'=>'rushstreetinteractive.com',
+    'basicnet'=>'basicnet.com', 'konami'=>'konami.com',
+    'stubhub'=>'stubhub.com', 'cts-eventim'=>'eventim.de',
   );
   # Returns ($src, $is_local). $src is '' when nothing is available.
   my $logosrc = sub {
@@ -1185,16 +1200,24 @@ render_page(out=>"join.html", active=>"join",
     my $p = $xlogo->($r);
     return ('/'.$p.'?v='.fver($p), 1) if $p;
     my $d = $logodomain{$r->{slug}//''};
-    return ('https://www.google.com/s2/favicons?domain='.$d.'&sz=128', 0) if $d;
+    return ('https://icons.duckduckgo.com/ip3/'.$d.'.ico', 0) if $d;
     return ('', 0);
   };
+  # Self-contained onerror: if a hot-linked crest fails to load, swap it for the
+  # lettered badge in place (no dependency on exchange.js having run yet).
+  my $onerr = q{ onerror="this.onerror=null;var s=document.createElement('span');s.className=this.getAttribute('data-mc');s.style.cssText=this.getAttribute('data-ms');s.textContent=this.getAttribute('data-m');this.parentNode.replaceChild(s,this)"};
   my $logo_img = sub { # ($r, css_class, size) -> <img> or mono <span>
     my($r,$cls,$sz)=@_;
     my($src,$loc)=$logosrc->($r);
-    return '<img class="'.$cls.'" src="'.$src.'" alt="" width="'.$sz.'" height="'.$sz.'"'
-         . ($loc ? '' : ' referrerpolicy="no-referrer" loading="lazy"').'>' if $src;
-    my $extra = $cls eq 'x-logo' ? '' : ' style="width:'.$sz.'px;height:'.$sz.'px;flex:0 0 '.$sz.'px;font-size:18px"';
-    return '<span class="'.($cls eq 'x-logo' ? 'x-mono' : $cls.' x-mono').'"'.$extra.'>'.esc($r->{mono}||mono($r->{name})).'</span>';
+    my $mono = esc($r->{mono}||mono($r->{name}));
+    my $mcls  = $cls eq 'x-logo' ? 'x-mono' : $cls.' x-mono';
+    my $mstyle = $cls eq 'x-logo' ? '' : 'width:'.$sz.'px;height:'.$sz.'px;flex:0 0 '.$sz.'px;font-size:18px';
+    if ($src) {
+      my $remote = $loc ? '' : ' referrerpolicy="no-referrer" loading="lazy" data-m="'.$mono.'" data-mc="'.$mcls.'" data-ms="'.esc_attr($mstyle).'"'.$onerr;
+      return '<img class="'.$cls.'" src="'.$src.'" alt="" width="'.$sz.'" height="'.$sz.'"'.$remote.'>';
+    }
+    my $extra = $mstyle ? ' style="'.$mstyle.'"' : '';
+    return '<span class="'.$mcls.'"'.$extra.'>'.$mono.'</span>';
   };
   my $badge = sub { my($r)=@_; return $logo_img->($r,'x-logo',30); };
   my $namecell = sub { my($r)=@_; my $nm=esc($r->{name});
@@ -1215,15 +1238,30 @@ render_page(out=>"join.html", active=>"join",
     '<div class="x-card" data-scope="'.$_->{scope}.'" data-base="1000"><div class="x-card-label">'.esc($_->{label}).'</div><div class="x-card-val x-num">&mdash;</div><div class="x-card-chg"></div></div>'
   } @cards);
 
+  # Betting & gaming is football's biggest shirt-sponsor category but isn't one of
+  # the nine layers; it sits inside Commercial (L7) as a visible sub-group so the
+  # cluster reads on its own without bending the taxonomy.
+  my %betting = map { $_ => 1 } qw(flutter entain draftkings super-group evoke playtech
+    fdj-united lottomatica betsson kambi better-collective gambling-com allwyn
+    catena-media raketech codere-online rush-street);
   my $groups_html = '';
   for my $L (@{$X->{layers}}) {
     my $n = $L->{n};
     my @rows = @{ $bylayer{$n} || [] };
     my $head_html = '<div class="x-group"><div class="x-group-head"><span class="x-group-n">Layer '.$n.'</span><h2 class="x-group-title">'.esc($L->{name}).'</h2><span class="x-group-sub">'.(scalar @rows).' '.(@rows==1?'name':'names').'</span></div>';
     if (!@rows) { $groups_html .= $head_html.'<div class="x-note-row">'.esc($L->{note}||'').'</div></div>'; next; }
-    @rows = sort { (($b->{tradable}?1:0) <=> ($a->{tradable}?1:0)) || (lc($a->{name}) cmp lc($b->{name})) } @rows;
-    my $tbody = '';
+    # tradable first, then betting names last (so the sub-group sits together), then A–Z
+    @rows = sort {
+      (($b->{tradable}?1:0) <=> ($a->{tradable}?1:0))
+      || (($betting{$a->{slug}}?1:0) <=> ($betting{$b->{slug}}?1:0))
+      || (lc($a->{name}) cmp lc($b->{name}))
+    } @rows;
+    my $tbody = ''; my $betting_open = 0;
     for my $r (@rows) {
+      if ($betting{$r->{slug}} && !$betting_open) {
+        $tbody .= '<tr class="x-subhead"><td colspan="6"><span class="x-subhead-txt">Betting &amp; gaming</span><span class="x-subhead-note">Football&rsquo;s dominant shirt-sponsor category</span></td></tr>';
+        $betting_open = 1;
+      }
       if ($r->{tradable}) {
         my $sub = esc($r->{exchange}).' &middot; '.esc($r->{region});
         $tbody .= '<tr class="tradable" data-slug="'.esc_attr($r->{slug}).'" data-px="'.$r->{sample}.'" data-cur="'.esc_attr($r->{currency}).'" data-layer="'.$n.'">'
@@ -1250,15 +1288,15 @@ render_page(out=>"join.html", active=>"join",
 
   my $xbody =
     '<section class="x-wrap x-hero">'
-    .'<div class="x-eyebrow">The Exchange</div>'
-    .'<h1 class="x-title">The football <em>financial market.</em></h1>'
-    .'<p class="x-dek">Every publicly-traded company in the business of football, in one place &mdash; the clubs, the capital firms, the broadcasters, the kit makers and sponsors, the data and tech companies and the venue operators. Grouped by the Ledger&rsquo;s nine layers.</p>'
+    .'<h1 class="h1">The <span class="serif-em">exchange.</span></h1>'
+    .'<p class="deck hero-sub" style="margin-top:22px">The stock market of football &mdash; every publicly-traded company in the business of the game, grouped by the Ledger&rsquo;s nine layers.</p>'
     .'<div class="x-status"><span class="x-dot"></span> <span>Delayed end-of-day prices &middot; refreshed daily</span></div>'
     .'</section>'
     .'<section class="x-wrap">'.$subnav->('Markets').'</section>'
     .'<section class="x-wrap"><div class="x-index-hero" data-x-index-hero>'
     .'<div class="x-ih-side"><div class="x-ih-label">The Football Ledger Index</div><div class="x-ih-sub">Equal-weight &middot; all listed names</div>'
-    .'<div class="x-ih-fig"><span class="x-ih-val x-num">&mdash;</span><span class="x-ih-chg x-num"></span></div></div>'
+    .'<div class="x-ih-fig"><span class="x-ih-val x-num">&mdash;</span><span class="x-ih-chg x-num"></span></div>'
+    .'<div class="x-ih-ranges x-ranges" role="tablist">'.join('', map { '<button class="x-range'.($_ eq '1Y'?' active':'').'" data-range="'.$_.'">'.$_.'</button>' } qw(1M 3M 6M YTD 1Y 5Y)).'</div></div>'
     .'<div class="x-ih-chart x-chart x-chart-sm" id="xIndexChart"><svg class="x-chart-svg" width="100%" height="100%" preserveAspectRatio="none"></svg><div class="x-cross-label"></div></div>'
     .'</div>'
     .'<details class="x-ih-method"><summary>How the index is built</summary>'
@@ -1398,17 +1436,18 @@ render_page(out=>"join.html", active=>"join",
   my @opts = sort { lc($a->{name}) cmp lc($b->{name}) } grep { $_->{tradable} } @{$X->{constituents}};
   # Searchable universe for the type-ahead: every listed name + the benchmarks.
   my @uni;
+  # The Football Ledger Index leads the universe so you can benchmark any name against football's own market.
+  push @uni, { slug=>'fl-index', name=>'The Football Ledger Index', ticker=>'FL INDEX', cur=>'', px=>1000, kind=>'index', ex=>'Football Ledger' };
   for my $r (@opts) { push @uni, { slug=>$r->{slug}, name=>$r->{name}, ticker=>$r->{ticker}, cur=>$r->{currency}, px=>$r->{sample}+0, kind=>'stock', ex=>$r->{exchange} }; }
   for my $b (@{$X->{benchmarks}}) { push @uni, { slug=>$b->{slug}, name=>$b->{name}, ticker=>$b->{ticker}, cur=>'', px=>$b->{sample}+0, kind=>'index', ex=>'Benchmark index' }; }
   my $unijson = JSON::PP->new->canonical->encode(\@uni);
   my @presets = (
+    ['Football vs the market','fl-index,sp-500,ftse-100'],
+    ['Man Utd vs the Index','manchester-united,fl-index'],
     ['Istanbul Three','galatasaray,fenerbahce,besiktas'],
-    ['Serie A listed','juventus,lazio'],
     ['Lisbon giants','benfica,fc-porto,sporting-cp'],
     ['Danish league','fc-kobenhavn,brondby,aarhus-agf,aab-aalborg'],
     ['Betting giants','flutter,entain,draftkings,super-group'],
-    ['Betting affiliates','better-collective,catena-media,raketech'],
-    ['Lottery & gaming','fdj-united,lottomatica,allwyn'],
     ['Kit wars','adidas,nike,puma'],
     ['Clubs vs S&P 500','manchester-united,juventus,borussia-dortmund,sp-500'],
   );
@@ -1416,13 +1455,13 @@ render_page(out=>"join.html", active=>"join",
   my $cbody =
     '<section class="x-wrap x-hero" style="padding-bottom:0">'
     .'<a class="x-back" href="/exchange" style="margin-top:0">&larr; The Exchange</a>'
-    .'<h1 class="x-title" style="font-size:clamp(28px,3.6vw,40px)">Compare</h1>'
-    .'<p class="x-dek">Overlay any names &mdash; clubs, kit makers, broadcasters, betting houses &mdash; or an index, rebased to 100 at the start of the range.</p>'
+    .'<h1 class="x-title" style="font-size:clamp(28px,3.6vw,40px)">Build a comparison</h1>'
+    .'<p class="x-dek">Search and add any names you like &mdash; clubs, kit makers, broadcasters, betting houses, a benchmark index or the Football Ledger Index itself &mdash; and overlay them, rebased to 100 at the start of the range. Add up to six.</p>'
     .'</section>'
     .'<section class="x-wrap">'.$subnav->('Compare').'</section>'
     .'<section class="x-wrap" data-x-compare>'
-    .'<div class="x-cmp-searchbar"><input type="text" class="x-cmp-search" id="xCmpSearch" placeholder="Search a company or index to add&hellip;" autocomplete="off" aria-label="Search to add a company or index"><div class="x-cmp-results" id="xCmpResults" role="listbox"></div></div>'
-    .'<div class="x-cmp-presets-row"><span class="x-cmp-presets-lab">Quick compares</span><div class="x-cmp-presets">'.$presets_html.'</div></div>'
+    .'<div class="x-cmp-searchbar"><input type="text" class="x-cmp-search" id="xCmpSearch" placeholder="Search any club, company or index to add&hellip;" autocomplete="off" aria-label="Search to add a company or index"><div class="x-cmp-results" id="xCmpResults" role="listbox"></div></div>'
+    .'<div class="x-cmp-presets-row"><span class="x-cmp-presets-lab">Or start from a quick compare</span><div class="x-cmp-presets">'.$presets_html.'</div></div>'
     .'<div class="x-ranges" role="tablist">'.join('', map { '<button class="x-range'.($_ eq '1Y'?' active':'').'" data-range="'.$_.'">'.$_.'</button>' } qw(1W 1M 3M 6M 1Y 5Y Max)).'</div>'
     .'<div class="x-chart" id="xCmpChart"><svg class="x-chart-svg" width="100%" height="100%" preserveAspectRatio="none"></svg><div class="x-cross-label"></div></div>'
     .'<div class="x-cmp-legend" id="xCmpLegend"></div>'

@@ -150,6 +150,7 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
   // Deterministic daily series ending at `last`, over `days`, with `n` points.
   function series(slug, last, rangeKey) {
     var n = RANGE_PTS[rangeKey] || 120, days = RANGE_DAYS[rangeKey] || 365;
+    if (rangeKey === 'YTD') days = Math.max(14, Math.round((Date.now() - new Date(new Date().getFullYear(), 0, 1).getTime()) / 864e5));
     var h = hash(slug + rangeKey) & 0x7fffffff;
     function rnd() { h = (h * 1103515245 + 12345) & 0x7fffffff; return h / 0x7fffffff; }
     var vals = [0], drift = (rnd() - 0.45) * 0.0015;
@@ -192,6 +193,11 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     var pts = arr.map(function (p) { return { t: p[0] * 1000, v: p[1] }; });
     if (useWeekly) return pts;
     if (rangeKey === '1D') return pts.slice(-2);
+    if (rangeKey === 'YTD') {
+      var lp = pts[pts.length - 1].t, jan1 = new Date(new Date(lp).getFullYear(), 0, 1).getTime();
+      var y = pts.filter(function (p) { return p.t >= jan1; });
+      return y.length >= 2 ? y : pts.slice(-2);
+    }
     var days = RANGE_DAYS[rangeKey] || 365;
     var cutoff = pts[pts.length - 1].t - days * 864e5;
     var out = pts.filter(function (p) { return p.t >= cutoff; });
@@ -314,6 +320,8 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
       });
     });
   }
+  // Expose the chart engine for the standalone Fan Tokens module (separate IIFE).
+  try { window.__xChart = Chart; } catch (e) {}
 
   // ---------------- Ledger Football Index hero (on the index page) ----------------
   (function () {
@@ -329,14 +337,19 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     var color = document.documentElement.getAttribute('data-theme') === 'dark' ? '#84B090' : '#0C3028';
     var chart = new Chart(document.getElementById('xIndexChart'), {});
     var val = host.querySelector('.x-ih-val'), chg = host.querySelector('.x-ih-chg');
-    function render(points) {
-      chart.set([{ label: 'FL', color: color, cur: '', points: points }], '1Y');
+    var idxDoc = null;
+    function pointsFor(rk) { if (idxDoc) { var rp = histPoints(idxDoc, rk); if (rp) return rp; } return indexSeries(rk); }
+    function render(rk) {
+      var points = pointsFor(rk);
+      chart.set([{ label: 'FL', color: color, cur: '', points: points }], rk);
       var last = points[points.length - 1].v, first = points[0].v, pc = (last / first - 1) * 100, up = pc >= 0;
       if (val) val.textContent = last.toFixed(1);
-      if (chg) { chg.textContent = (up ? '▲ +' : '▼ −') + Math.abs(pc).toFixed(2) + '%  1Y'; chg.classList.remove('x-up', 'x-down'); chg.classList.add(up ? 'x-up' : 'x-down'); }
+      if (chg) { chg.textContent = (up ? '▲ +' : '▼ −') + Math.abs(pc).toFixed(2) + '%  ' + rk; chg.classList.remove('x-up', 'x-down'); chg.classList.add(up ? 'x-up' : 'x-down'); }
     }
-    render(indexSeries('1Y')); // instant synthetic baseline; replaced by real data below
-    loadHist('fl-index').then(function (doc) { var rp = histPoints(doc, '1Y'); if (rp) render(rp); });
+    function curRK() { var on = host.querySelector('.x-range.active'); return on ? on.getAttribute('data-range') : '1Y'; }
+    wireRanges(host, render);
+    render('1Y'); // instant synthetic baseline; replaced by real data below
+    loadHist('fl-index').then(function (doc) { idxDoc = doc; render(curRK()); });
   })();
 
   // ---------------- Detail page ----------------
@@ -526,8 +539,69 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
   var statusEl = document.getElementById('xFtStatus'), table = document.getElementById('xFtTable');
   var tbody = table ? table.querySelector('tbody') : null; if (!tbody) return;
   var ids = []; try { ids = JSON.parse(document.getElementById('xFtIds').textContent); } catch (e) {}
+  var Chart = window.__xChart;
+  var color = document.documentElement.getAttribute('data-theme') === 'dark' ? '#84B090' : '#0C3028';
   function px(n) { n = +n; return '$' + (n >= 1 ? n.toFixed(2) : n.toFixed(4)); }
   function cap(n) { n = +n || 0; return n >= 1e9 ? '$' + (n / 1e9).toFixed(2) + 'bn' : n >= 1e6 ? '$' + (n / 1e6).toFixed(1) + 'm' : n >= 1e3 ? '$' + (n / 1e3).toFixed(0) + 'k' : '$' + Math.round(n); }
+  // A few CoinGecko token images are generic (the Chiliz mark rather than the
+  // club crest) — prefer the club's own crest where we have a cleaner source.
+  var LOGO_OVERRIDE = {
+    'ac-milan-fan-token': 'acmilan.com', 'inter-milan-fan-token': 'inter.it',
+    'juventus-fan-token': 'juventus.com', 'napoli-fan-token': 'sscnapoli.it'
+  };
+  function fav(d) { return 'https://icons.duckduckgo.com/ip3/' + d + '.ico'; }
+
+  // On-demand price history for a token (CoinGecko market_chart), cached per range.
+  var histCache = {};
+  function tokenHist(id, days) {
+    var key = id + ':' + days; if (histCache[key]) return histCache[key];
+    var u = 'https://api.coingecko.com/api/v3/coins/' + encodeURIComponent(id) + '/market_chart?vs_currency=usd&days=' + days + (days > 90 ? '&interval=daily' : '');
+    var p = fetch(u, { headers: { accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (d) { return (d && d.prices && d.prices.length) ? d.prices.map(function (q) { return { t: q[0], v: q[1] }; }) : null; })
+      .catch(function () { return null; });
+    histCache[key] = p; return p;
+  }
+
+  var openRow = null;
+  function closeExp(tr) {
+    var e = tr.nextSibling;
+    if (e && e.classList && e.classList.contains('x-ft-exp')) e.parentNode.removeChild(e);
+    tr.classList.remove('x-open');
+  }
+  function toggle(tr) {
+    var id = tr.getAttribute('data-id'), name = tr.getAttribute('data-name');
+    if (openRow === tr) { closeExp(tr); openRow = null; return; }
+    if (openRow) closeExp(openRow);
+    openRow = tr; tr.classList.add('x-open');
+    var exp = document.createElement('tr'); exp.className = 'x-ft-exp';
+    exp.innerHTML = '<td colspan="4"><div class="x-ft-panel">'
+      + '<div class="x-ft-head"><span class="x-ft-exp-name">' + name + '</span><span class="x-ft-chg x-num"></span></div>'
+      + '<div class="x-ft-chart x-chart x-chart-sm"><svg class="x-chart-svg" width="100%" height="100%" preserveAspectRatio="none"></svg><div class="x-cross-label"></div></div>'
+      + '<div class="x-ft-ranges x-ranges">' + [['30', '1M'], ['90', '3M'], ['365', '1Y']].map(function (r) { return '<button class="x-range' + (r[1] === '1Y' ? ' active' : '') + '" data-days="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div>'
+      + '</div></td>';
+    tr.parentNode.insertBefore(exp, tr.nextSibling);
+    var chartEl = exp.querySelector('.x-ft-chart'), chg = exp.querySelector('.x-ft-chg');
+    var chart = Chart ? new Chart(chartEl, {}) : null;
+    function draw(days, label) {
+      chg.textContent = '…'; chg.className = 'x-ft-chg x-num';
+      tokenHist(id, days).then(function (pts) {
+        if (!pts || pts.length < 2) { chg.textContent = 'History unavailable'; if (chartEl) chartEl.querySelector('.x-chart-svg').innerHTML = ''; return; }
+        if (chart) chart.set([{ label: name, color: color, cur: 'USD', points: pts }], label);
+        var pc = (pts[pts.length - 1].v / pts[0].v - 1) * 100, up = pc >= 0;
+        chg.textContent = (up ? '▲ +' : '▼ −') + Math.abs(pc).toFixed(1) + '%  ' + label;
+        chg.className = 'x-ft-chg x-num ' + (up ? 'x-up' : 'x-down');
+      });
+    }
+    exp.querySelectorAll('.x-range').forEach(function (b) {
+      b.addEventListener('click', function () {
+        exp.querySelectorAll('.x-range').forEach(function (x) { x.classList.remove('active'); });
+        b.classList.add('active'); draw(b.getAttribute('data-days'), b.textContent);
+      });
+    });
+    draw('365', '1Y');
+  }
+
   var url = 'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=' + ids.join(',') + '&order=market_cap_desc&per_page=100&price_change_percentage=24h';
   fetch(url, { headers: { accept: 'application/json' } })
     .then(function (r) { if (!r.ok) throw 0; return r.json(); })
@@ -536,13 +610,26 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
       tbody.innerHTML = d.map(function (c) {
         var chg = (c.price_change_percentage_24h == null ? 0 : c.price_change_percentage_24h), up = chg >= 0;
         var name = (c.name || '').replace(/ Fan Token$/, '').replace(/ Token$/, '');
-        var logo = c.image ? '<img class="x-logo" src="' + c.image + '" alt="" width="30" height="30" loading="lazy">' : '<span class="x-mono">' + (c.symbol || '').slice(0, 3).toUpperCase() + '</span>';
-        return '<tr><td class="l"><div class="x-co">' + logo + '<span><span class="x-co-name">' + name + '</span><span class="x-co-sub">' + (c.symbol || '').toUpperCase() + '</span></span></div></td>'
+        var ov = LOGO_OVERRIDE[c.id], src = ov ? fav(ov) : c.image;
+        var logo = src ? '<img class="x-logo" src="' + src + '" alt="" width="30" height="30" loading="lazy" referrerpolicy="no-referrer">' : '<span class="x-mono">' + (c.symbol || '').slice(0, 3).toUpperCase() + '</span>';
+        return '<tr class="x-ft-row" data-id="' + c.id + '" data-name="' + name.replace(/"/g, '&quot;') + '" tabindex="0" role="button" aria-expanded="false">'
+          + '<td class="l"><div class="x-co">' + logo + '<span><span class="x-co-name">' + name + '</span><span class="x-co-sub">' + (c.symbol || '').toUpperCase() + '</span></span></div></td>'
           + '<td class="x-num x-px">' + px(c.current_price) + '</td>'
           + '<td><span class="x-chg ' + (up ? 'up' : 'down') + '">' + (up ? '+' : '−') + Math.abs(chg).toFixed(2) + '%</span></td>'
-          + '<td class="x-num hide-sm">' + cap(c.market_cap) + '</td></tr>';
+          + '<td class="x-num hide-sm">' + cap(c.market_cap) + '<span class="x-ft-caret" aria-hidden="true">›</span></td></tr>';
       }).join('');
       statusEl.hidden = true; table.hidden = false;
     })
     .catch(function () { if (statusEl) statusEl.textContent = 'Live fan-token prices are unavailable right now — please try again shortly.'; });
+
+  // Click / keyboard to expand a token's price chart.
+  tbody.addEventListener('click', function (e) {
+    var tr = e.target.closest ? e.target.closest('.x-ft-row') : null; if (!tr) return;
+    toggle(tr); tr.setAttribute('aria-expanded', tr.classList.contains('x-open') ? 'true' : 'false');
+  });
+  tbody.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var tr = e.target.closest ? e.target.closest('.x-ft-row') : null; if (!tr) return;
+    e.preventDefault(); toggle(tr); tr.setAttribute('aria-expanded', tr.classList.contains('x-open') ? 'true' : 'false');
+  });
 })();

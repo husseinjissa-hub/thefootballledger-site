@@ -46,10 +46,10 @@
 .x-hero{padding:48px 0 6px}
 .x-eyebrow{font-family:var(--sans);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--green);font-weight:600;margin:0 0 12px}
 :root[data-theme="dark"] .x-eyebrow{color:var(--sage)}
-.x-title{font-family:var(--serif);font-weight:500;font-size:clamp(32px,4.6vw,52px);line-height:1.05;letter-spacing:-.01em;margin:0 0 14px;color:var(--ink)}
+.x-title{font-family:var(--serif);font-weight:400;font-size:clamp(32px,4.6vw,52px);line-height:1.05;letter-spacing:-.01em;margin:0 0 14px;color:var(--ink)}
 .x-title em{font-style:italic;color:var(--green)}
 :root[data-theme="dark"] .x-title em{color:var(--green-mid)}
-.x-dek{font-family:var(--serif);font-size:18px;line-height:1.55;color:var(--ink-2);max-width:62ch;margin:0}
+.x-dek{font-family:var(--serif);font-style:italic;font-size:clamp(18px,2vw,22px);line-height:1.5;color:var(--ink-2);max-width:58ch;margin:0}
 .x-status{font-family:var(--sans);font-size:12px;color:var(--ink-3);display:flex;align-items:center;gap:8px;margin:16px 0 0}
 .x-dot{width:7px;height:7px;border-radius:50%;background:var(--x-up);box-shadow:0 0 0 3px var(--x-up-bg);display:inline-block;flex:0 0 7px}
 
@@ -211,8 +211,8 @@
 .x-foot-note{margin:40px 0 70px;font-family:var(--sans);font-size:12px;color:var(--ink-3);border-top:1px solid var(--line);padding-top:18px}
 
 /* ---------- Compare ---------- */
-.x-cmp-searchbar{position:relative;margin:20px 0 14px;max-width:440px}
-.x-cmp-search{width:100%;font-family:var(--sans);font-size:14px;padding:11px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--paper);color:var(--ink);box-sizing:border-box}
+.x-cmp-searchbar{position:relative;margin:22px 0 16px;max-width:620px}
+.x-cmp-search{width:100%;font-family:var(--sans);font-size:15.5px;padding:15px 18px;border:1.5px solid var(--ink-3);border-radius:var(--radius);background:var(--paper);color:var(--ink);box-sizing:border-box}
 .x-cmp-search:focus{outline:none;border-color:var(--green)}
 :root[data-theme="dark"] .x-cmp-search:focus{border-color:var(--sage)}
 .x-cmp-search::placeholder{color:var(--ink-3)}
@@ -231,3 +231,29 @@
 .x-preset:hover{border-color:var(--ink-2);color:var(--ink)}
 .x-preset.on{background:var(--green);color:#F2EDE3;border-color:var(--green)}
 :root[data-theme="dark"] .x-preset.on{color:#14120D}
+
+/* ---- index-hero range buttons (sit tight under the figure) ---- */
+.x-ih-ranges{margin:14px 0 0}
+.x-ih-side .x-range{padding:4px 10px;font-size:11px}
+
+/* ---- Betting & gaming sub-group divider inside the Commercial table ---- */
+.x-subhead td{background:var(--green-tint);padding:9px 14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.x-subhead-txt{font-family:var(--sans);font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--green)}
+:root[data-theme="dark"] .x-subhead-txt{color:var(--sage,var(--green))}
+.x-subhead-note{font-family:var(--serif);font-style:italic;font-size:13px;color:var(--ink-3);margin-left:12px}
+@media(max-width:620px){.x-subhead-note{display:none}}
+
+/* ---- Fan-token clickable rows + inline expand chart ---- */
+.x-ft-row{cursor:pointer}
+.x-ft-row:hover{background:var(--green-tint)}
+.x-ft-row:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+.x-ft-caret{display:inline-block;margin-left:10px;color:var(--ink-3);font-weight:600;transition:transform .15s ease}
+.x-ft-row.x-open{background:var(--green-tint)}
+.x-ft-row.x-open .x-ft-caret{transform:rotate(90deg)}
+.x-ft-exp td{padding:0;background:var(--paper)}
+.x-ft-panel{padding:14px 16px 18px;border-top:1px solid var(--line)}
+.x-ft-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 4px}
+.x-ft-exp-name{font-family:var(--serif);font-size:17px;color:var(--ink)}
+.x-ft-chg{font-size:13px}
+.x-ft-chart{height:150px}
+.x-ft-ranges{margin:10px 0 0;justify-content:flex-start}

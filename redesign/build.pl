@@ -1239,7 +1239,7 @@ render_page(out=>"join.html", active=>"join",
     .'</section>'
     .'<section class="x-wrap">'.$subnav->('Markets').'</section>'
     .'<section class="x-wrap"><div class="x-index-hero" data-x-index-hero>'
-    .'<div class="x-ih-side"><div class="x-ih-label">The Ledger Football Index</div><div class="x-ih-sub">Equal-weight &middot; all listed names</div>'
+    .'<div class="x-ih-side"><div class="x-ih-label">The Football Ledger Index</div><div class="x-ih-sub">Equal-weight &middot; all listed names</div>'
     .'<div class="x-ih-fig"><span class="x-ih-val x-num">&mdash;</span><span class="x-ih-chg x-num"></span></div></div>'
     .'<div class="x-ih-chart x-chart x-chart-sm" id="xIndexChart"><svg class="x-chart-svg" width="100%" height="100%" preserveAspectRatio="none"></svg><div class="x-cross-label"></div></div>'
     .'</div></section>'

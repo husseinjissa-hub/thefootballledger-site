@@ -3,6 +3,15 @@
    no-JS robustness. This script adds the live layer: day-change pills,
    sparklines, the FL index cards, and — when /api/quotes is wired —
    real prices on top of the baked sample baselines. */
+
+/* Shared live-quotes loader — runs on every Exchange page (index, detail,
+   compare) so each controller can overlay real end-of-day data. Tries the
+   serverless feed first (fresh daily on Vercel), then the committed
+   /quotes.json snapshot. Resolves to { quotes: [...] } or rejects. */
+window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' } })
+  .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+  .catch(function () { return fetch('/quotes.json', { headers: { accept: 'application/json' } }).then(function (r) { if (!r.ok) throw 0; return r.json(); }); });
+
 (function () {
   var root = document.querySelector('[data-x-index]');
   if (!root) return;
@@ -47,7 +56,7 @@
     var slug = tr.getAttribute('data-slug');
     var cur = tr.getAttribute('data-cur');
     var px = quote ? quote.price : parseFloat(tr.getAttribute('data-px'));
-    var pct = quote ? quote.changePct : seededPct(slug);
+    var pct = quote ? (quote.pct != null ? quote.pct : quote.changePct) : seededPct(slug);
     var up = pct >= 0;
     var prev = px / (1 + pct / 100);
     var abs = Math.abs(px - prev);
@@ -105,10 +114,8 @@
     buildMovers();
   }
 
-  fetch('/api/quotes', { headers: { accept: 'application/json' } })
-    .then(function (r) { if (!r.ok) throw 0; return r.json(); })
-    .then(function (q) { run(q.quotes || []); })
-    .catch(function () { run(null); });
+  // Consume the shared live-quotes loader; fall back to sample on failure.
+  window.__xQuotes.then(function (q) { run(q.quotes || []); }).catch(function () { run(null); });
 })();
 
 /* ===========================================================================
@@ -301,8 +308,24 @@
     setStat('x-st-range', money(cur, Math.min(px, prev)) + ' – ' + money(cur, Math.max(px, prev)));
     setStat('x-st-52', money(cur, lo) + ' – ' + money(cur, hi));
 
-    // live swap (when wired): /api/history?slug=&range=
-    // fetch('/api/history?slug='+slug+'&range=1Y')...  (left for the data step)
+    // Overlay real end-of-day data when available (shared promise from the
+    // index controller): real last close, real day move, real previous close,
+    // and re-anchor the chart to the real price. Full real history is the
+    // /api/history step; until then the chart shape is indicative but ends at
+    // the real close.
+    if (window.__xQuotes) window.__xQuotes.then(function (doc) {
+      var q = (doc.quotes || []).filter(function (x) { return x.slug === slug; })[0];
+      if (!q || q.price == null) return;
+      px = q.price;
+      var rpct = (q.pct == null ? pct : q.pct), rup = rpct >= 0;
+      var rprev = (q.prevClose != null ? q.prevClose : px / (1 + rpct / 100)), rabs = Math.abs(px - rprev);
+      var pxEl = root.querySelector('.x-d-px'); if (pxEl) pxEl.textContent = money(cur, px);
+      if (chg) { chg.textContent = (rup ? '▲ +' : '▼ −') + rabs.toFixed(2) + '  (' + (rup ? '+' : '−') + Math.abs(rpct).toFixed(2) + '%)'; chg.classList.remove('x-up', 'x-down'); chg.classList.add(rup ? 'x-up' : 'x-down'); }
+      setStat('x-st-prev', money(cur, rprev));
+      var asofEl = root.querySelector('.x-d-asof'); if (asofEl && q.asof) asofEl.textContent = 'Close ' + q.asof;
+      var on = root.querySelector('.x-range.active');
+      draw(on ? on.getAttribute('data-range') : '1Y');
+    });
   })();
 
   // ---------------- Compare page ----------------

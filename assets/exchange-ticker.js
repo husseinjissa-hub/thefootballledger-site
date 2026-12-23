@@ -60,14 +60,16 @@
   }
 
   function fromQuotes(q) {
-    // Expected shape: { quotes: [ { ticker, price, changePct, currency, benchmark } ] }
+    // Shape: { quotes: [ { ticker, price, pct, currency, bench } ] }
     return (q.quotes || []).map(function (r) {
-      return { label: r.ticker, px: r.price, pct: r.changePct, cur: r.currency, bench: !!r.benchmark };
+      return { label: r.ticker, px: r.price, pct: (r.pct != null ? r.pct : r.changePct), cur: r.currency, bench: !!(r.bench || r.benchmark) };
     });
   }
 
+  // Live feed → committed end-of-day snapshot → sample.
   fetch('/api/quotes', { headers: { 'accept': 'application/json' } })
     .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+    .catch(function () { return fetch('/quotes.json', { headers: { 'accept': 'application/json' } }).then(function (r) { if (!r.ok) throw 0; return r.json(); }); })
     .then(function (q) {
       var list = fromQuotes(q);
       if (list.length) { render(list); return; }

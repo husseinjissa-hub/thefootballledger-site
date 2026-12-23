@@ -41,6 +41,7 @@
 
   var rows = Array.prototype.slice.call(root.querySelectorAll('tr.tradable'));
   var byScope = {}; // layer -> [pct]
+  var movers = []; // {slug,name,ticker,pct,badge}
 
   function hydrateRow(tr, quote) {
     var slug = tr.getAttribute('data-slug');
@@ -61,6 +62,23 @@
     if (chg) { chg.textContent = (up ? '+' : '−') + Math.abs(pct).toFixed(2) + '%'; chg.className = 'x-chg ' + (up ? 'up' : 'down'); }
     var sp = tr.querySelector('.x-spark-cell');
     if (sp) sp.innerHTML = sparkSVG(seededSeries(slug, px, pct), up);
+    var nmEl = tr.querySelector('.x-co-name'), tkEl = tr.querySelector('.x-tkr'), bg = tr.querySelector('.x-logo, .x-mono');
+    movers.push({ slug: slug, name: nmEl ? nmEl.textContent : slug, ticker: tkEl ? tkEl.textContent : '', pct: pct, badge: bg ? bg.outerHTML : '' });
+  }
+
+  function buildMovers() {
+    var host = document.getElementById('xMovers'); if (!host || !movers.length) return;
+    var sorted = movers.slice().sort(function (a, b) { return b.pct - a.pct; });
+    var gain = sorted.slice(0, 5), lose = sorted.slice(-5).reverse();
+    function rowHtml(m) {
+      var up = m.pct >= 0;
+      return '<a class="x-mover" href="/exchange/' + m.slug + '">' + m.badge
+        + '<span class="x-mover-nm">' + m.name + '<em>' + m.ticker + '</em></span>'
+        + '<span class="x-chg ' + (up ? 'up' : 'down') + '">' + (up ? '+' : '−') + Math.abs(m.pct).toFixed(2) + '%</span></a>';
+    }
+    host.innerHTML = '<div class="x-movers-grid">'
+      + '<div class="x-movers-col"><h3 class="x-movers-h">Biggest gainers</h3>' + gain.map(rowHtml).join('') + '</div>'
+      + '<div class="x-movers-col"><h3 class="x-movers-h">Biggest fallers</h3>' + lose.map(rowHtml).join('') + '</div></div>';
   }
 
   function fillCards() {
@@ -81,8 +99,10 @@
   function run(quotes) {
     var map = {};
     (quotes || []).forEach(function (q) { map[q.slug] = q; });
+    movers.length = 0;
     rows.forEach(function (tr) { hydrateRow(tr, map[tr.getAttribute('data-slug')]); });
     fillCards();
+    buildMovers();
   }
 
   fetch('/api/quotes', { headers: { accept: 'application/json' } })
@@ -236,6 +256,27 @@
     });
   }
 
+  // ---------------- Ledger Football Index hero (on the index page) ----------------
+  (function () {
+    var host = document.querySelector('[data-x-index-hero]'); if (!host) return;
+    var trs = document.querySelectorAll('[data-x-index] tr.tradable'); if (!trs.length) return;
+    var members = Array.prototype.map.call(trs, function (tr) { return { slug: tr.getAttribute('data-slug'), px: parseFloat(tr.getAttribute('data-px')) }; });
+    function indexSeries(rangeKey) {
+      var per = members.map(function (m) { var s = series(m.slug, m.px, rangeKey), b = s[0].v; return s.map(function (p) { return p.v / b * 100; }); });
+      var t0 = series(members[0].slug, members[0].px, rangeKey), N = per[0].length, out = [];
+      for (var i = 0; i < N; i++) { var sum = 0; for (var k = 0; k < per.length; k++) sum += per[k][i]; out.push({ t: t0[i].t, v: sum / per.length * 10 }); }
+      return out;
+    }
+    var color = document.documentElement.getAttribute('data-theme') === 'dark' ? '#84B090' : '#0C3028';
+    var chart = new Chart(document.getElementById('xIndexChart'), {});
+    var s = indexSeries('1Y');
+    chart.set([{ label: 'FL', color: color, cur: '', points: s }], '1Y');
+    var val = host.querySelector('.x-ih-val'), chg = host.querySelector('.x-ih-chg');
+    var last = s[s.length - 1].v, first = s[0].v, pc = (last / first - 1) * 100, up = pc >= 0;
+    if (val) val.textContent = last.toFixed(1);
+    if (chg) { chg.textContent = (up ? '▲ +' : '▼ −') + Math.abs(pc).toFixed(2) + '%  1Y'; chg.classList.add(up ? 'x-up' : 'x-down'); }
+  })();
+
   // ---------------- Detail page ----------------
   (function () {
     var root = document.querySelector('[data-x-detail]'); if (!root) return;
@@ -288,6 +329,11 @@
           + ' <span class="v ' + (change >= 0 ? 'x-up' : 'x-down') + '">' + (change >= 0 ? '+' : '−') + Math.abs(change).toFixed(1) + '%</span>'
           + '<span class="x" data-rm="' + i + '" title="Remove">×</span></span>';
       }).join('');
+      updateURL();
+    }
+    function updateURL() {
+      var q = picked.map(function (p) { return p.slug; }).join(',');
+      try { history.replaceState(null, '', q ? (location.pathname + '?p=' + q) : location.pathname); } catch (e) {}
     }
     function add(slug) {
       var u = byslug[slug]; if (!u) return;
@@ -340,9 +386,10 @@
 
     wireRanges(root, function (r) { rangeKey = r; build(); });
 
-    // preselect from ?a=slug, else open on a popular quick-compare
-    var m = location.search.match(/[?&]a=([^&]+)/);
-    if (m) { add(decodeURIComponent(m[1])); }
+    // preselect from ?p=slug,slug (shareable), ?a=slug, else a quick-compare
+    var mp = location.search.match(/[?&]p=([^&]+)/), ma = location.search.match(/[?&]a=([^&]+)/);
+    if (mp) { decodeURIComponent(mp[1]).split(',').forEach(function (s) { add(s); }); }
+    else if (ma) { add(decodeURIComponent(ma[1])); }
     else { var def = root.querySelector('.x-preset'); if (def) def.click(); }
     build();
   })();

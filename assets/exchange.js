@@ -436,6 +436,11 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     var chart = new Chart(chartEl, { rebase: true });
     var picked = [], rangeKey = '1Y', MAX = 6, buildSeq = 0;
 
+    // ---- Soft email-gate: first two names free, email to unlock the rest ----
+    var FREE = 2, LOCK_KEY = 'fl_x_unlocked_v1', pendingQueue = [];
+    function unlocked() { try { return localStorage.getItem(LOCK_KEY) === '1'; } catch (e) { return true; } }
+    var gate = document.getElementById('xGate');
+
     function build() {
       updateURL();
       if (!picked.length) {
@@ -473,7 +478,30 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
       var u = byslug[slug]; if (!u) return;
       if (picked.some(function (p) { return p.slug === slug; })) return;
       if (picked.length >= MAX) return;
+      if (picked.length >= FREE && !unlocked()) { pendingQueue = [slug]; openGate(); return; }
       picked.push(u); build();
+    }
+    // Add several at once (presets, shared ?p= links): fill the free slots, then
+    // queue the overflow and open the gate. 'silent' loads only the free slots
+    // without prompting — used for the default preset on first paint.
+    function addMany(slugs, silent) {
+      var over = [];
+      slugs.forEach(function (s) {
+        var u = byslug[s]; if (!u) return;
+        if (picked.some(function (p) { return p.slug === s; })) return;
+        if (picked.length < MAX && (picked.length < FREE || unlocked())) picked.push(u);
+        else if (!unlocked()) over.push(s);
+      });
+      build();
+      if (over.length && !unlocked() && !silent) { pendingQueue = over; openGate(); }
+    }
+    function flushQueue() {
+      var q = pendingQueue.slice(); pendingQueue = [];
+      q.forEach(function (s) {
+        var u = byslug[s];
+        if (u && !picked.some(function (p) { return p.slug === s; }) && picked.length < MAX) picked.push(u);
+      });
+      build();
     }
     function remove(slug) { picked = picked.filter(function (p) { return p.slug !== slug; }); build(); }
 
@@ -507,8 +535,7 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
       btn.addEventListener('click', function () {
         root.querySelectorAll('.x-preset').forEach(function (b) { b.classList.remove('on'); });
         btn.classList.add('on');
-        picked = []; btn.getAttribute('data-preset').split(',').forEach(function (s) { if (byslug[s] && picked.length < MAX) picked.push(byslug[s]); });
-        build();
+        picked = []; addMany(btn.getAttribute('data-preset').split(','));
       });
     });
     // remove via legend ×
@@ -522,10 +549,60 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
 
     // preselect from ?p=slug,slug (shareable), ?a=slug, else a quick-compare
     var mp = location.search.match(/[?&]p=([^&]+)/), ma = location.search.match(/[?&]a=([^&]+)/);
-    if (mp) { decodeURIComponent(mp[1]).split(',').forEach(function (s) { add(s); }); }
+    if (mp) { addMany(decodeURIComponent(mp[1]).split(',')); }
     else if (ma) { add(decodeURIComponent(ma[1])); }
     else { var def = root.querySelector('.x-preset'); if (def) def.click(); }
     build();
+
+    // ---- Gate modal wiring ----
+    function openGate() {
+      if (!gate) return;
+      var m = document.getElementById('xGateMsg'); if (m) { m.textContent = ''; m.className = 'x-gate-msg'; }
+      gate.classList.add('on');
+      setTimeout(function () { var el = document.getElementById('xGateEmail'); if (el) try { el.focus(); } catch (e) {} }, 30);
+    }
+    function closeGate() { if (gate) gate.classList.remove('on'); }
+    if (gate) {
+      var gateForm = document.getElementById('xGateForm'),
+          gateEmail = document.getElementById('xGateEmail'),
+          gateBtn = document.getElementById('xGateBtn'),
+          gateMsg = document.getElementById('xGateMsg'),
+          gateHp = document.getElementById('xGateHp'),
+          gateX = document.getElementById('xGateX');
+      if (gateX) gateX.addEventListener('click', closeGate);
+      gate.addEventListener('mousedown', function (e) { if (e.target === gate) closeGate(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && gate.classList.contains('on')) closeGate(); });
+      if (gateForm) gateForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var email = (gateEmail.value || '').trim();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+          gateMsg.className = 'x-gate-msg err'; gateMsg.textContent = 'Please enter a valid email address.'; return;
+        }
+        gateBtn.disabled = true; gateMsg.className = 'x-gate-msg'; gateMsg.textContent = 'One moment\u2026';
+        fetch('/api/subscribe', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email, company: (gateHp && gateHp.value) || '' })
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; });
+        }).then(function (d) {
+          if (d && d.ok) {
+            try { localStorage.setItem(LOCK_KEY, '1'); } catch (e) {}
+            gateMsg.className = 'x-gate-msg ok';
+            gateMsg.textContent = 'You\u2019re in. Check your inbox to confirm your spot on The Record.';
+            flushQueue();
+            setTimeout(closeGate, 1600);
+          } else {
+            gateBtn.disabled = false; gateMsg.className = 'x-gate-msg err';
+            gateMsg.textContent = (d && d.error === 'invalid_email')
+              ? 'Please enter a valid email address.'
+              : 'Could not reach the sign-up just now. Please try again in a moment.';
+          }
+        }).catch(function () {
+          gateBtn.disabled = false; gateMsg.className = 'x-gate-msg err';
+          gateMsg.textContent = 'Could not reach the sign-up just now. Please try again in a moment.';
+        });
+      });
+    }
   })();
 })();
 

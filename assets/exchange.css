@@ -275,3 +275,23 @@
 .x-ftc-clear:hover{color:var(--ink)}
 .x-ftc .x-ft-chart{height:170px}
 .x-ftc-legend{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0 0}
+
+/* ---- Compare soft-gate: email unlock to overlay beyond two names ---- */
+.x-gate-back{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(14,43,34,.42);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.x-gate-back.on{display:flex}
+.x-gate{position:relative;width:100%;max-width:440px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 24px 60px rgba(0,0,0,.28);padding:36px 34px 28px}
+.x-gate-x{position:absolute;top:12px;right:14px;font-family:var(--sans);font-size:24px;line-height:1;color:var(--ink-3);background:none;border:none;cursor:pointer;padding:4px 8px}
+.x-gate-x:hover{color:var(--ink)}
+.x-gate-eyebrow{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--green);margin:0 0 10px}
+.x-gate-h{font-family:var(--serif);font-size:27px;font-weight:400;line-height:1.14;color:var(--ink);margin:0 0 10px}
+.x-gate-p{font-family:var(--sans);font-size:14px;line-height:1.55;color:var(--ink-2);margin:0 0 18px}
+.x-gate-form{display:flex;flex-direction:column;gap:10px}
+.x-gate-input{font-family:var(--sans);font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;width:100%;box-sizing:border-box}
+.x-gate-input:focus{outline:none;border-color:var(--green)}
+.x-gate-btn{font-family:var(--sans);font-size:14px;font-weight:600;color:#FBF8F1;background:var(--green);border:none;border-radius:var(--radius);padding:12px 16px;cursor:pointer}
+.x-gate-btn:disabled{opacity:.55;cursor:default}
+.x-gate-hp{position:absolute;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
+.x-gate-note{font-family:var(--sans);font-size:11.5px;line-height:1.5;color:var(--ink-3);margin:14px 0 0}
+.x-gate-msg{font-family:var(--sans);font-size:13px;line-height:1.5;margin:6px 0 0;min-height:1px}
+.x-gate-msg.err{color:var(--x-down)}
+.x-gate-msg.ok{color:var(--x-up)}

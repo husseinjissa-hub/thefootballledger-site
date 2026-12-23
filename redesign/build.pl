@@ -1442,8 +1442,10 @@ render_page(out=>"join.html", active=>"join",
   for my $b (@{$X->{benchmarks}}) { push @uni, { slug=>$b->{slug}, name=>$b->{name}, ticker=>$b->{ticker}, cur=>'', px=>$b->{sample}+0, kind=>'index', ex=>'Benchmark index' }; }
   my $unijson = JSON::PP->new->canonical->encode(\@uni);
   my @presets = (
-    ['Football vs the market','fl-index,sp-500,ftse-100'],
+    # A two-name head-to-head leads so the page loads a free comparison by
+    # default and never pops the unlock gate unprompted on first paint.
     ['Man Utd vs the Index','manchester-united,fl-index'],
+    ['Football vs the market','fl-index,sp-500,ftse-100'],
     ['Istanbul Three','galatasaray,fenerbahce,besiktas'],
     ['Lisbon giants','benfica,fc-porto,sporting-cp'],
     ['Danish league','fc-kobenhavn,brondby,aarhus-agf,aab-aalborg'],
@@ -1468,6 +1470,23 @@ render_page(out=>"join.html", active=>"join",
     .'<p class="x-foot-note">Rebased to 100 at the start of the shared window, from delayed end-of-day prices &mdash; for information only, not investment advice.</p>'
     .'<script type="application/json" id="xCmpUniverse">'.$unijson.'</script>'
     .'</section>'
+    # Soft email-gate. Two names are free for everyone; adding a third opens this.
+    # Reuses /api/subscribe (double opt-in + honeypot + dedupe). Unlock is
+    # remembered in localStorage so a returning visitor is never asked twice on
+    # the same device. Enhancement only: if the script fails, nothing shows.
+    .'<div class="x-gate-back" id="xGate"><div class="x-gate" role="dialog" aria-modal="true" aria-labelledby="xGateH">'
+      .'<button type="button" class="x-gate-x" id="xGateX" aria-label="Close">&times;</button>'
+      .'<p class="x-gate-eyebrow">The Exchange</p>'
+      .'<h2 class="x-gate-h" id="xGateH">See the whole field</h2>'
+      .'<p class="x-gate-p">Two names are on the house. Add your email to overlay up to six at once &mdash; and get <em>The Record</em>, our Monday brief on the business of football. One email, no password, and we won&rsquo;t ask again on this device.</p>'
+      .'<form class="x-gate-form" id="xGateForm" novalidate>'
+        .'<input type="text" class="x-gate-hp" id="xGateHp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">'
+        .'<input type="email" class="x-gate-input" id="xGateEmail" placeholder="you@example.com" autocomplete="email" required aria-label="Your email">'
+        .'<button type="submit" class="x-gate-btn" id="xGateBtn">Unlock the full compare</button>'
+      .'</form>'
+      .'<p class="x-gate-msg" id="xGateMsg" role="status" aria-live="polite"></p>'
+      .'<p class="x-gate-note">Double opt-in: we send one note to confirm it&rsquo;s really you. No spam, unsubscribe any time.</p>'
+    .'</div></div>'
     .'<script defer src="/assets/exchange.js?v='.$EXIXVER.'"></script>';
   utf8::encode($cbody);
   mkdir "exchange/compare" unless -d "exchange/compare";

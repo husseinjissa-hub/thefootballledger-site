@@ -53,6 +53,14 @@
 .x-status{font-family:var(--sans);font-size:12px;color:var(--ink-3);display:flex;align-items:center;gap:8px;margin:16px 0 0}
 .x-dot{width:7px;height:7px;border-radius:50%;background:var(--x-up);box-shadow:0 0 0 3px var(--x-up-bg);display:inline-block;flex:0 0 7px}
 
+/* ---------- Exchange sub-nav ---------- */
+.x-subnav{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:24px 0 0}
+.x-subnav a{font-family:var(--sans);font-size:13px;font-weight:600;padding:10px 15px;color:var(--ink-3);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.x-subnav a:hover{color:var(--ink)}
+.x-subnav a.on{color:var(--ink);border-bottom-color:var(--green)}
+:root[data-theme="dark"] .x-subnav a.on{border-bottom-color:var(--sage)}
+.x-ft-status{font-family:var(--sans);font-size:14px;color:var(--ink-3);padding:36px 2px}
+
 /* ---------- Ledger Football Index hero ---------- */
 .x-index-hero{display:grid;grid-template-columns:260px 1fr;gap:28px;align-items:center;border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px;margin:28px 0 0;background:var(--paper)}
 @media(max-width:700px){.x-index-hero{grid-template-columns:1fr;gap:12px}}

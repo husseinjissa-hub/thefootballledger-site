@@ -394,3 +394,34 @@
     build();
   })();
 })();
+
+/* ===========================================================================
+   Fan Tokens — LIVE via CoinGecko's free public API (display-licensed with
+   attribution). Unlike the equities, this needs no paid feed. Client-side
+   fetch; graceful fallback if the API is unreachable.
+   =========================================================================== */
+(function () {
+  var root = document.querySelector('[data-x-fantokens]'); if (!root) return;
+  var statusEl = document.getElementById('xFtStatus'), table = document.getElementById('xFtTable');
+  var tbody = table ? table.querySelector('tbody') : null; if (!tbody) return;
+  var ids = []; try { ids = JSON.parse(document.getElementById('xFtIds').textContent); } catch (e) {}
+  function px(n) { n = +n; return '$' + (n >= 1 ? n.toFixed(2) : n.toFixed(4)); }
+  function cap(n) { n = +n || 0; return n >= 1e9 ? '$' + (n / 1e9).toFixed(2) + 'bn' : n >= 1e6 ? '$' + (n / 1e6).toFixed(1) + 'm' : n >= 1e3 ? '$' + (n / 1e3).toFixed(0) + 'k' : '$' + Math.round(n); }
+  var url = 'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=' + ids.join(',') + '&order=market_cap_desc&per_page=100&price_change_percentage=24h';
+  fetch(url, { headers: { accept: 'application/json' } })
+    .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+    .then(function (d) {
+      if (!d || !d.length) throw 0;
+      tbody.innerHTML = d.map(function (c) {
+        var chg = (c.price_change_percentage_24h == null ? 0 : c.price_change_percentage_24h), up = chg >= 0;
+        var name = (c.name || '').replace(/ Fan Token$/, '').replace(/ Token$/, '');
+        var logo = c.image ? '<img class="x-logo" src="' + c.image + '" alt="" width="30" height="30" loading="lazy">' : '<span class="x-mono">' + (c.symbol || '').slice(0, 3).toUpperCase() + '</span>';
+        return '<tr><td class="l"><div class="x-co">' + logo + '<span><span class="x-co-name">' + name + '</span><span class="x-co-sub">' + (c.symbol || '').toUpperCase() + '</span></span></div></td>'
+          + '<td class="x-num x-px">' + px(c.current_price) + '</td>'
+          + '<td><span class="x-chg ' + (up ? 'up' : 'down') + '">' + (up ? '+' : '−') + Math.abs(chg).toFixed(2) + '%</span></td>'
+          + '<td class="x-num hide-sm">' + cap(c.market_cap) + '</td></tr>';
+      }).join('');
+      statusEl.hidden = true; table.hidden = false;
+    })
+    .catch(function () { if (statusEl) statusEl.textContent = 'Live fan-token prices are unavailable right now — please try again shortly.'; });
+})();

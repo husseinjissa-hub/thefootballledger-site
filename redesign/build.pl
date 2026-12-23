@@ -1153,6 +1153,9 @@ render_page(out=>"join.html", active=>"join",
     return '<a class="x-co-name" href="/exchange/'.esc_attr($r->{slug}).'">'.$nm.'</a>' if $r->{tradable};
     return $r->{entitySlug} ? '<a class="x-co-name" href="/entities/'.$r->{entitySlug}.'">'.$nm.'</a>'
                             : '<span class="x-co-name">'.$nm.'</span>'; };
+  my $subnav = sub { my($act)=@_;
+    my @t = (['Markets','/exchange'], ['Fan Tokens','/exchange/fan-tokens'], ['Compare','/exchange/compare']);
+    return '<div class="x-subnav">'.join('', map { '<a href="'.$_->[1].'"'.($_->[0] eq $act ? ' class="on"' : '').'>'.esc($_->[0]).'</a>' } @t).'</div>'; };
 
   my @cards = (
     { scope=>'3',   label=>'FL Clubs Index' },
@@ -1200,6 +1203,7 @@ render_page(out=>"join.html", active=>"join",
     .'<p class="x-dek">Every publicly-traded company in the business of football, in one place &mdash; the clubs, the capital firms, the broadcasters, the kit makers and sponsors, the data and tech companies and the venue operators. Grouped by the Ledger&rsquo;s nine layers.</p>'
     .'<div class="x-status"><span class="x-dot"></span> <span>Delayed quotes &middot; sample prices until the live feed is switched on</span></div>'
     .'</section>'
+    .'<section class="x-wrap">'.$subnav->('Markets').'</section>'
     .'<section class="x-wrap"><div class="x-index-hero" data-x-index-hero>'
     .'<div class="x-ih-side"><div class="x-ih-label">The Ledger Football Index</div><div class="x-ih-sub">Equal-weight &middot; all listed names</div>'
     .'<div class="x-ih-fig"><span class="x-ih-val x-num">&mdash;</span><span class="x-ih-chg x-num"></span></div></div>'
@@ -1288,6 +1292,7 @@ render_page(out=>"join.html", active=>"join",
     .'<h1 class="x-title" style="font-size:clamp(28px,3.6vw,40px)">Compare</h1>'
     .'<p class="x-dek">Overlay any names &mdash; clubs, kit makers, broadcasters, betting houses &mdash; or an index, rebased to 100 at the start of the range.</p>'
     .'</section>'
+    .'<section class="x-wrap">'.$subnav->('Compare').'</section>'
     .'<section class="x-wrap" data-x-compare>'
     .'<div class="x-cmp-searchbar"><input type="text" class="x-cmp-search" id="xCmpSearch" placeholder="Search a company or index to add&hellip;" autocomplete="off" aria-label="Search to add a company or index"><div class="x-cmp-results" id="xCmpResults" role="listbox"></div></div>'
     .'<div class="x-cmp-presets-row"><span class="x-cmp-presets-lab">Quick compares</span><div class="x-cmp-presets">'.$presets_html.'</div></div>'
@@ -1304,6 +1309,49 @@ render_page(out=>"join.html", active=>"join",
     title=>"Compare — The Exchange — The Football Ledger",
     desc=>"Overlay and compare the share-price performance of football's publicly-traded companies, rebased to a common start.",
     canonical=>"/exchange/compare", body=>$cbody);
+
+  # ---- Fan Tokens: /exchange/fan-tokens (LIVE via CoinGecko, client-side) ----
+  # Curated football-only CoinGecko ids (clubs + national teams + the Chiliz
+  # platform token). Live and free — CoinGecko's public API is display-licensed
+  # with attribution, so this section is genuinely live without a paid feed.
+  my @ftids = qw(
+    chiliz fc-barcelona-fan-token paris-saint-germain-fan-token juventus-fan-token
+    manchester-city-fan-token ac-milan-fan-token inter-milan-fan-token arsenal-fan-token
+    atletico-madrid as-roma-fan-token lazio-fan-token napoli-fan-token tottenham-hotspur-fc-fan-token
+    aston-villa-fan-token everton-fan-token sevilla-fan-token valencia-cf-fan-token
+    as-monaco-fan-token olympique-de-marseille-fan-token sl-benfica-fan-token fc-porto
+    galatasaray-fan-token fenerbahce-token trabzonspor-fan-token samsunspor-fan-token
+    alanyaspor-fan-token goztepe-s-k-fan-token istanbul-basaksehir-fan-token
+    flamengo-fan-token s-c-corinthians-fan-token palmeiras-fan-token sao-paulo-fc-fan-token
+    vasco-da-gama-fan-token fluminense-fc-fan-token sc-internacional-fan-token
+    clube-atletico-mineiro-fan-token esporte-clube-bahia-fan-token tigres-fan-token
+    legia-warsaw-fan-token young-boys-fan-token sint-truidense-voetbalvereniging-fan-token
+    argentine-football-association-fan-token portugal-national-team-fan-token
+    spain-national-fan-token italian-national-football-team-fan-token belgium-fan-token
+    scotland-fan-token croatian-ff-fan-token persija-fan-token luka-modric
+  );
+  my $ftids_json = JSON::PP->new->canonical->encode(\@ftids);
+  my $ftbody =
+    '<section class="x-wrap x-hero" style="padding-bottom:0">'
+    .'<a class="x-back" href="/exchange" style="margin-top:0">&larr; The Exchange</a>'
+    .'<div class="x-eyebrow">The Exchange &middot; Fan Tokens</div>'
+    .'<h1 class="x-title">Football&rsquo;s <em>fan tokens.</em></h1>'
+    .'<p class="x-dek">Socios &amp; Chiliz fan tokens let clubs sell supporters a vote in minor decisions &mdash; and a tradable stake in the club&rsquo;s fan economy. This is that on-chain market, and unlike the equities above, it is <strong>live</strong>.</p>'
+    .'</section>'
+    .'<section class="x-wrap">'.$subnav->('Fan Tokens').'</section>'
+    .'<section class="x-wrap" data-x-fantokens>'
+    .'<div class="x-ft-status" id="xFtStatus">Loading live fan-token prices&hellip;</div>'
+    .'<table class="x-table" id="xFtTable" hidden><thead><tr><th class="l">Token</th><th>Price</th><th>24h</th><th class="hide-sm">Market cap</th></tr></thead><tbody></tbody></table>'
+    .'<p class="x-foot-note">Fan tokens are volatile crypto assets &mdash; a supporter-engagement product, not equity or ownership in the club. For information only, not investment advice. Live prices and logos by CoinGecko.</p>'
+    .'<script type="application/json" id="xFtIds">'.$ftids_json.'</script>'
+    .'</section>'
+    .'<script defer src="/assets/exchange.js?v='.$EXIXVER.'"></script>';
+  utf8::encode($ftbody);
+  mkdir "exchange/fan-tokens" unless -d "exchange/fan-tokens";
+  render_page(out=>"exchange/fan-tokens/index.html", active=>"exchange",
+    title=>"Fan Tokens — The Exchange — The Football Ledger",
+    desc=>"Live prices for football's Socios/Chiliz fan tokens — clubs and national teams — on The Football Ledger's Exchange.",
+    canonical=>"/exchange/fan-tokens", body=>$ftbody);
 }
 
 # ============================================================

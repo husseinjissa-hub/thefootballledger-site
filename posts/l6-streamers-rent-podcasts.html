@@ -363,7 +363,7 @@
   // honeypot field and, when a Cloudflare Turnstile site key is set, a Turnstile
   // widget to each of them at load. Leave FL_TURNSTILE_SITEKEY empty to keep
   // Turnstile off; the form works with the honeypot + double opt-in alone.
-  var SUBSCRIBE_SELECTOR = '.sub-modal-form, .fr-news form, .bf-news-form';
+  var SUBSCRIBE_SELECTOR = '.sub-modal-form, .fr-news form, .bf-news-form, .x-gate-form';
   var FL_TURNSTILE_SITEKEY = ''; // set to the Turnstile site key to switch it on
   function enhanceSubscribeForms(){
     var forms = document.querySelectorAll(SUBSCRIBE_SELECTOR);
@@ -431,7 +431,7 @@
     fetch('/api/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email,company:hpv,turnstileToken:token})})
       .then(function(r){ return r.json().catch(function(){ return {}; }); })
       .then(function(d){
-        if(d&&d.ok){ hidePopup(true); form.outerHTML='<p class="subscribe-done">Almost there. Check your inbox for a confirmation link to finish subscribing.</p>'; }
+        if(d&&d.ok){ hidePopup(true); var doneMsg=d.subscribed?'You&rsquo;re on the list. The Record lands every Monday morning.':'Almost there. Check your inbox for a confirmation link to finish subscribing.'; form.outerHTML='<p class="subscribe-done">'+doneMsg+'</p>'; }
         else { if(btn){ btn.disabled=false; btn.innerHTML=orig; } if(window.turnstile&&FL_TURNSTILE_SITEKEY){ try{ window.turnstile.reset(); }catch(e){} } err(d&&d.error==='not_configured'?'Subscriptions aren&rsquo;t live yet &mdash; please check back soon.':(d&&d.error==='turnstile_failed'?'Verification failed. Please try again.':'Something went wrong. Please try again.')); }
       })
       .catch(function(){ if(btn){ btn.disabled=false; btn.innerHTML=orig; } err('Network error. Please try again.'); });

@@ -110,10 +110,11 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
       if (!arr.length) return;
       var avg = arr.reduce(function (s, v) { return s + v; }, 0) / arr.length;
       var up = avg >= 0;
-      var base = card.getAttribute('data-base') || '1000';
       var val = card.querySelector('.x-card-val'), chg = card.querySelector('.x-card-chg');
-      if (val) val.textContent = (+base * (1 + avg / 100)).toFixed(2);
-      if (chg) { chg.textContent = (up ? '▲ +' : '▼ −') + Math.abs(avg).toFixed(2) + '%'; chg.className = 'x-card-chg ' + (up ? 'x-up' : 'x-down'); }
+      // Cards show TODAY's move for each segment (a daily snapshot) — NOT the running
+      // index level the hero shows. Showing a plain % avoids any clash with the index.
+      if (val) { val.textContent = (up ? '+' : '−') + Math.abs(avg).toFixed(2) + '%'; val.className = 'x-card-val x-num ' + (up ? 'x-up' : 'x-down'); }
+      if (chg) { chg.textContent = 'today'; chg.className = 'x-card-chg x-card-today'; }
     });
   }
 

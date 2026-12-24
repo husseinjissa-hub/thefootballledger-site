@@ -1235,6 +1235,7 @@ render_page(out=>"join.html", active=>"join",
   my @cards = (
     { scope=>'all', label=>'FL Football (listed)' },
     { scope=>'7',   label=>'Commercial & Kit' },
+    { scope=>'6',   label=>'Media & Broadcast' },
     { scope=>'8',   label=>'Football-tech' },
   );
   my $cards_html = join('', map {

@@ -501,6 +501,12 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     // ---- Soft email-gate: first two names free, email to unlock the rest ----
     var FREE = 2, LOCK_KEY = 'fl_x_unlocked_v1', pendingQueue = [];
     function unlocked() { try { return localStorage.getItem(LOCK_KEY) === '1'; } catch (e) { return true; } }
+    // Indices (the FL Index + the segment indices) are a showcase, not premium
+    // per-company data, so they never count toward the free limit. Only individual
+    // company/club overlays do — so "Compare by segment" (all indices) is free,
+    // while a 3rd company still prompts for email.
+    function billable(u) { return !(u && u.kind === 'index'); }
+    function usedFree() { return picked.filter(billable).length; }
     var gate = document.getElementById('xGate');
 
     function build() {
@@ -620,7 +626,7 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
       var u = byslug[slug]; if (!u) return;
       if (picked.some(function (p) { return p.slug === slug; })) return;
       if (picked.length >= MAX) return;
-      if (picked.length >= FREE && !unlocked()) { pendingQueue = [slug]; openGate(); return; }
+      if (billable(u) && usedFree() >= FREE && !unlocked()) { pendingQueue = [slug]; openGate(); return; }
       picked.push(u); build();
     }
     // Add several at once (presets, shared ?p= links): fill the free slots, then
@@ -631,7 +637,7 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
       slugs.forEach(function (s) {
         var u = byslug[s]; if (!u) return;
         if (picked.some(function (p) { return p.slug === s; })) return;
-        if (picked.length < MAX && (picked.length < FREE || unlocked())) picked.push(u);
+        if (picked.length < MAX && (!billable(u) || usedFree() < FREE || unlocked())) picked.push(u);
         else if (!unlocked()) over.push(s);
       });
       build();

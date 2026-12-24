@@ -124,7 +124,7 @@ foreach($seg in $segments){
 # per standard Compare window (matches the range buttons). An equal-weight simple-
 # average attribution: contribution_i = weight_i x return_i; we present ranked drivers
 # and their own returns, not an exact reconstruction of the chained index level.
-$layerName = @{ 3='Clubs'; 4='Capital'; 6='Media & Broadcasting'; 7='Commercial & Kit'; 8='Football-Tech'; 9='Ticketing & Venues' }
+$layerName = @{ 3='Clubs'; 4='Capital'; 6='Media & Broadcasting'; 7='Commercial & Kit'; 8='Football-Tech'; 9='Stadium / Fan Experience' }
 $nameBySlug = @{}; foreach($r in $j.constituents){ $nameBySlug[$r.slug] = $r.name }
 $byLayer = @{}
 foreach($r in $j.constituents){ if($r.tradable){ $L=[int]$r.layer; if(-not $byLayer.ContainsKey($L)){ $byLayer[$L]=@() }; $byLayer[$L]+=$r.slug } }

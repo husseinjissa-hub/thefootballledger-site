@@ -1240,7 +1240,7 @@ render_page(out=>"join.html", active=>"join",
     { scope=>'7',   label=>'Commercial & Kit' },
     { scope=>'6',   label=>'Media & Broadcast' },
     { scope=>'8',   label=>'Football-tech' },
-    { scope=>'9',   label=>'Ticketing & Venues' },
+    { scope=>'9',   label=>'Stadium / Fan' },
   );
   my $cards_html = join('', map {
     '<div class="x-card" data-scope="'.$_->{scope}.'"'.($_->{idx} ? ' data-index="'.$_->{idx}.'"' : '').'><div class="x-card-label">'.esc($_->{label}).'</div><div class="x-card-val x-num">&mdash;</div><div class="x-card-chg"></div></div>'
@@ -1475,7 +1475,7 @@ render_page(out=>"join.html", active=>"join",
   push @uni, { slug=>'fl-commercial-index', name=>'FL Commercial & Kit Index', ticker=>'FL COMMERCIAL', cur=>'', px=>1000, kind=>'index', ex=>'Football Ledger' };
   push @uni, { slug=>'fl-media-index', name=>'FL Media & Broadcasting Index', ticker=>'FL MEDIA', cur=>'', px=>1000, kind=>'index', ex=>'Football Ledger' };
   push @uni, { slug=>'fl-ftech-index', name=>'FL Football-Tech Index', ticker=>'FL FOOTBALL-TECH', cur=>'', px=>1000, kind=>'index', ex=>'Football Ledger' };
-  push @uni, { slug=>'fl-venues-index', name=>'FL Ticketing & Venues Index', ticker=>'FL TICKETING', cur=>'', px=>1000, kind=>'index', ex=>'Football Ledger' };
+  push @uni, { slug=>'fl-venues-index', name=>'FL Stadium / Fan Experience Index', ticker=>'FL STADIUM', cur=>'', px=>1000, kind=>'index', ex=>'Football Ledger' };
   for my $r (@opts) { push @uni, { slug=>$r->{slug}, name=>$r->{name}, ticker=>$r->{ticker}, cur=>$r->{currency}, px=>$r->{sample}+0, kind=>'stock', ex=>$r->{exchange} }; }
   for my $b (@{$X->{benchmarks}}) { push @uni, { slug=>$b->{slug}, name=>$b->{name}, ticker=>$b->{ticker}, cur=>'', px=>$b->{sample}+0, kind=>'index', ex=>'Benchmark index' }; }
   my $unijson = JSON::PP->new->canonical->encode(\@uni);

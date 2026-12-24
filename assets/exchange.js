@@ -490,6 +490,13 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     var byslug = {}; uni.forEach(function (u) { byslug[u.slug] = u; });
     var chart = new Chart(chartEl, { rebase: true });
     var picked = [], rangeKey = '1Y', MAX = 6, buildSeq = 0;
+    // Attribution data (biggest +/- drivers per index per window), computed nightly
+    // in build_metrics.ps1. Loaded once; the why-box uses it to explain an index move.
+    var ATTRIB = null, lastWhyArgs = null;
+    fetch('/data/attribution.json', { headers: { accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { ATTRIB = d; if (lastWhyArgs) renderWhy(lastWhyArgs.sl, lastWhyArgs.snap, lastWhyArgs.rk); })
+      .catch(function () {});
 
     // ---- Soft email-gate: first two names free, email to unlock the rest ----
     var FREE = 2, LOCK_KEY = 'fl_x_unlocked_v1', pendingQueue = [];
@@ -535,9 +542,37 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
       return { '1W': 'the past week', '1M': 'the past month', '3M': 'the past 3 months', '6M': 'the past 6 months', '1Y': 'the past year', '5Y': 'the past 5 years', 'Max': 'the full history' }[rk] || ('the ' + rk + ' window');
     }
     function fmtPc(x) { return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1) + '%'; }
+    function fmtPts(x) { return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1) + ' pts'; }
+    // Of the picked series, the "most parent" index with attribution data: the whole
+    // FL index if present, else the first segment/clubs index on the chart.
+    function pickAttribSlug(snap) {
+      if (!ATTRIB || !ATTRIB.idx) return null;
+      var has = function (s) { for (var i = 0; i < snap.length; i++) if (snap[i].slug === s) return true; return false; };
+      if (ATTRIB.idx['fl-index'] && has('fl-index')) return 'fl-index';
+      for (var i = 0; i < snap.length; i++) if (ATTRIB.idx[snap[i].slug]) return snap[i].slug;
+      return null;
+    }
+    // One data-grounded sentence on what drove the index: its biggest contributors
+    // (weight x return) up and down over the window. "pts" = points of the move.
+    function renderAttrib(slug, name, rk) {
+      var a = ATTRIB && ATTRIB.idx && ATTRIB.idx[slug]; if (!a || !a[rk] || !a[rk].length) return null;
+      var items = a[rk]; // sorted by contribution, most positive first
+      var ups = items.filter(function (x) { return x.c > 0; }).slice(0, 2);
+      var downs = items.filter(function (x) { return x.c < 0; });
+      downs = downs.slice(Math.max(0, downs.length - 2)).reverse(); // most negative first
+      function fmt(x) { return '<strong>' + x.n + '</strong> (' + fmtPc(x.r) + ', ' + fmtPts(x.c) + ')'; }
+      var parts = [];
+      if (ups.length) parts.push('lifted most by ' + ups.map(fmt).join(' and '));
+      if (downs.length) parts.push((ups.length ? 'and ' : '') + 'weighed down by ' + downs.map(fmt).join(' and '));
+      if (!parts.length) return null;
+      // "the <name>", but avoid "the The …" when the name already leads with The.
+      var disp = /^the\s/i.test(name) ? ('the <strong>' + name.slice(4) + '</strong>') : ('the <strong>' + name + '</strong>');
+      return 'Over ' + rangeWord(rk) + ', ' + disp + ' was ' + parts.join(', ') + '.';
+    }
     function renderWhy(sl, snap, rk) {
       var whyEl = document.getElementById('xCmpWhy'); if (!whyEl) return;
-      if (!sl || sl.length < 2) { whyEl.innerHTML = ''; return; }
+      if (!sl || sl.length < 2) { whyEl.innerHTML = ''; lastWhyArgs = null; return; }
+      lastWhyArgs = { sl: sl, snap: snap, rk: rk };
       var rows = sl.map(function (s, i) {
         var p = s.points; return { name: snap[i].name, color: s.color, chg: (p[p.length - 1].v / p[0].v - 1) * 100 };
       });
@@ -565,7 +600,17 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
           + lag.name + '</strong> trails (' + fmtPc(lag.chg) + ') — a <strong>' + spread.toFixed(0) + '-point</strong> spread across the group. '
           + 'The gap between best and worst was widest around <strong>' + when + '</strong>.';
       }
-      whyEl.innerHTML = '<div class="x-cmp-why-h">What the data shows</div><p class="x-cmp-why-b">' + body + '</p>';
+      // Lead with the data-driven attribution (what drove the index's move), then
+      // the head-to-head/leaderboard summary of the picked lines.
+      var attribSlug = pickAttribSlug(snap);
+      var attribHtml = attribSlug ? renderAttrib(attribSlug, nameForAttrib(attribSlug, snap), rk) : null;
+      whyEl.innerHTML = '<div class="x-cmp-why-h">What the data shows</div>'
+        + (attribHtml ? '<p class="x-cmp-why-b">' + attribHtml + '</p>' : '')
+        + '<p class="x-cmp-why-b">' + body + '</p>';
+    }
+    function nameForAttrib(slug, snap) {
+      for (var i = 0; i < snap.length; i++) if (snap[i].slug === slug) return snap[i].name;
+      return slug;
     }
     function updateURL() {
       var q = picked.map(function (p) { return p.slug; }).join(',');

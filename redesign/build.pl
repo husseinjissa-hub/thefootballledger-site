@@ -1330,27 +1330,41 @@ render_page(out=>"join.html", active=>"join",
     my $mx = $metrics{$r->{slug}};
     my $metricPanel = '';
     if ($mx) {
+      # Plain-English hover definitions (native title tooltips — work with no JS).
+      my %mtip = (
+        '1W'  => 'Price change over the past week',
+        '1M'  => 'Price change over the past month',
+        '3M'  => 'Price change over the past three months',
+        '6M'  => 'Price change over the past six months',
+        'YTD' => 'Change since 1 January this year',
+        '1Y'  => 'Change versus twelve months ago',
+      );
       my @perf = (
         ['1W',$mx->{ret1w}], ['1M',$mx->{ret1m}], ['3M',$mx->{ret3m}],
         ['6M',$mx->{ret6m}], ['YTD',$mx->{retYtd}], ['1Y',$mx->{ret1y}],
       );
       my $perfhtml = join('', map {
-        '<div class="x-m"><div class="x-m-k">'.$_->[0].'</div><div class="x-m-v x-num'.$pctcls->($_->[1]).'">'.$fmtpct->($_->[1]).'</div></div>'
+        '<div class="x-m" title="'.esc_attr($mtip{$_->[0]}||'').'"><div class="x-m-k">'.$_->[0].'</div><div class="x-m-v x-num'.$pctcls->($_->[1]).'">'.$fmtpct->($_->[1]).'</div></div>'
       } @perf);
       my $volv = defined $mx->{volatility}  ? sprintf('%.0f%%',$mx->{volatility})  : '&mdash;';
       my $ddv  = defined $mx->{maxDrawdown} ? sprintf('%.0f%%',$mx->{maxDrawdown}) : '&mdash;';
       my $offv = defined $mx->{offHigh}     ? sprintf('%.0f%%',$mx->{offHigh})     : '&mdash;';
       my $riskhtml =
-        '<div class="x-m"><div class="x-m-k">Beta &middot; Football Index</div><div class="x-m-v x-num">'.$fmtbeta->($mx->{betaIndex}).'</div></div>'
-       .'<div class="x-m"><div class="x-m-k">Beta &middot; S&amp;P 500</div><div class="x-m-v x-num">'.$fmtbeta->($mx->{betaSp}).'</div></div>'
-       .'<div class="x-m"><div class="x-m-k">Volatility (ann.)</div><div class="x-m-v x-num">'.$volv.'</div></div>'
-       .'<div class="x-m"><div class="x-m-k">Max drawdown (5y)</div><div class="x-m-v x-num down">'.$ddv.'</div></div>'
-       .'<div class="x-m"><div class="x-m-k">From 52-wk high</div><div class="x-m-v x-num'.((defined $mx->{offHigh} && $mx->{offHigh}<0)?' down':'').'">'.$offv.'</div></div>';
+        '<div class="x-m" title="How closely the stock tracks football&#39;s own listed market (~5y of weekly moves): 1.0 moves in line, above 1 swings more, below 1 is steadier."><div class="x-m-k">Beta &middot; Football Index</div><div class="x-m-v x-num">'.$fmtbeta->($mx->{betaIndex}).'</div></div>'
+       .'<div class="x-m" title="The same sensitivity, measured against the broad stock market (S&amp;P 500) instead of football."><div class="x-m-k">Beta &middot; S&amp;P 500</div><div class="x-m-v x-num">'.$fmtbeta->($mx->{betaSp}).'</div></div>'
+       .'<div class="x-m" title="How much the price swings, annualised. Higher means a bumpier ride; lower means steadier."><div class="x-m-k">Volatility (ann.)</div><div class="x-m-v x-num">'.$volv.'</div></div>'
+       .'<div class="x-m" title="The worst peak-to-trough fall in the window: how far it dropped from a high before recovering. A measure of how scary it got."><div class="x-m-k">Max drawdown (5y)</div><div class="x-m-v x-num down">'.$ddv.'</div></div>'
+       .'<div class="x-m" title="How far below its highest price of the past year it trades today."><div class="x-m-k">From 52-wk high</div><div class="x-m-v x-num'.((defined $mx->{offHigh} && $mx->{offHigh}<0)?' down':'').'">'.$offv.'</div></div>';
       $metricPanel =
         '<div class="x-metrics">'
        .'<div class="x-m-group"><div class="x-m-title">Performance</div><div class="x-m-grid x-m-grid-perf">'.$perfhtml.'</div></div>'
        .'<div class="x-m-group"><div class="x-m-title">Risk &amp; character</div><div class="x-m-grid">'.$riskhtml.'</div>'
-       .'<p class="x-m-note"><strong>Beta</strong> measures how the stock moves against a benchmark (about 5 years of weekly returns): 1.0 moves in line, above 1 amplifies, below 1 is steadier. The <strong>Football Index</strong> beta is its sensitivity to football&rsquo;s own listed market; the <strong>S&amp;P 500</strong> beta to the broad market. Volatility is annualised; drawdown is the worst peak-to-trough fall.</p>'
+       .'<div class="x-m-gloss">'
+       .'<p class="x-m-note"><strong>Performance</strong> is the price change over each period &mdash; YTD is since 1 January, 1Y is versus twelve months ago.</p>'
+       .'<p class="x-m-note"><strong>Beta</strong> measures how the stock moves against a benchmark (about five years of weekly returns): 1.0 moves in line, above 1 amplifies, below 1 is steadier. The <strong>Football Index</strong> beta is its sensitivity to football&rsquo;s own listed market; the <strong>S&amp;P 500</strong> beta to the broad market.</p>'
+       .'<p class="x-m-note"><strong>Volatility</strong> is how much the price swings, annualised &mdash; higher means a bumpier ride. <strong>Max drawdown</strong> is the worst peak-to-trough fall in the window: how far the stock dropped from a high before recovering, a plain measure of how scary it got. <strong>From 52-week high</strong> is how far below its best price of the past year it trades today.</p>'
+       .'<p class="x-m-tip">Tip: hover any figure above for a one-line definition.</p>'
+       .'</div>'
        .'</div></div>';
     }
     my $lname = $layername{$r->{layer}} || '';

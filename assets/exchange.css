@@ -191,6 +191,8 @@
 .x-m-v.down{color:var(--x-down)}
 .x-m-note{font-family:var(--sans);font-size:12px;line-height:1.55;color:var(--ink-3);max-width:72ch;margin:12px 0 0}
 .x-m-note strong{color:var(--ink-2);font-weight:600}
+.x-m-tip{font-family:var(--sans);font-size:11px;font-style:italic;color:var(--ink-3);opacity:.75;margin:10px 0 0}
+.x-m[title]{cursor:help}
 /* "From the Ledger" editorial panel (detail pages) */
 .x-ledger{margin:28px 0 8px}
 .x-ledger .x-m-title{margin-bottom:12px}

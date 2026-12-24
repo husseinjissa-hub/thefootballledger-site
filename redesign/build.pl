@@ -108,6 +108,8 @@ push @arts, {slug=>'l5-agent-fees', title=>"Agent fees doubled. The agents' cut 
 push @arts, {slug=>'l8-ai-geography', title=>"AI in football is sold everywhere. Geography decides who signs. (Part 3)", type=>'Case study', theme=>'', layer=>8, date=>'2026-12-06', read=>8, status=>'live', featured=>0, is_person=>0, url=>'/posts/l8-ai-geography.html', author=>'Anthony Raad', author_url=>'https://www.linkedin.com/in/anthony-raad/', author_img=>'assets/img/authors/anthony-raad.jpg', dek=>"The tools and prices are the same in every region. What changes across Europe, North America and the Gulf is who buys \xE2\x80\x94 the club, the league, or the state \xE2\x80\x94 and so who is placed to close the gap between them. The third part of a four-part study of AI in football."};
 # Canadian football (Layer 2, Leagues) — case study on Canada's professional ecosystem after the home World Cup: MLS franchises vs the Canadian Premier League. This Week card (Editor's Selection), in place of Khaldoon.
 push @arts, {slug=>'l1-canadian-football-crossroads', title=>"Canadian football: a market at a crossroads", type=>'Case study', theme=>'', layer=>2, date=>'2026-12-07', read=>9, status=>'live', featured=>0, is_person=>0, url=>'/posts/l1-canadian-football-crossroads.html', author=>'Marcus Puhalj', author_url=>'https://www.linkedin.com/in/marcus-puhalj-47706a385/', author_img=>'assets/img/authors/marcus-puhalj.jpg', dek=>"In the aftermath of a home World Cup, Canadian football finds itself confronting a fundamental contradiction. While the country's demand for the game continues to develop, the commercial foundations of its professional ecosystem remain fragile. Between the uncertainty surrounding its MLS franchises and the gradual emergence of the Canadian Premier League, what might the next generation of Canadian football look like on and off the pitch?"};
+# AI archetypes (Part 4, final) — Layer 8 case study: the gap map and the four archetypes of AI opportunity in football. Standalone premium page (self-contained HTML in /posts, NOT built from a src-post), so it is excluded from the build_article loop. This Week lead (Editor's Selection).
+push @arts, {slug=>'l8-ai-archetypes', title=>"Football and AI: what are the opportunities? (Part 4)", type=>'Case study', theme=>'', layer=>8, date=>'2026-12-24', read=>12, status=>'live', featured=>0, is_person=>0, standalone=>1, url=>'/posts/l8-ai-archetypes.html', dek=>"The final part of a four-part study of AI in football: a map of where value actually gets unlocked across the game, and the four archetypes of AI opportunity that follow from it."};
 my @live = sort { $b->{date} cmp $a->{date} } grep { $_->{status} eq 'live' } @arts;
 
 my @mon = qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec);
@@ -331,10 +333,10 @@ sub dek_sentence { my ($s,$n)=@_; $s//=''; $n||=170; return $s if length($s)<=$n
 
 # --- Editor's Selection (This Week lead + two cards) ---
 sub es_tag { my ($a)=@_; return $a->{theme} ne '' ? uc($a->{theme}) : uc($a->{type}); }
-my $lead = $bySlug{'profile-joan-laporta'} // $live[0];
+my $lead = $bySlug{'l8-ai-archetypes'} // $bySlug{'profile-joan-laporta'} // $live[0];
 my @featured = grep { $_->{slug} ne $lead->{slug} }
                grep { $bySlug{$_->{slug}} }
-               map  { $bySlug{$_} } qw(l5-agent-fees l1-canadian-football-crossroads);
+               map  { $bySlug{$_} } qw(l5-agent-fees profile-joan-laporta);
 my $lp = "assets/img/articles/".$lead->{slug}."-lead.jpg";   # use a curated lead image if one exists
 $lp = "assets/img/articles/".$lead->{slug}.".jpg" unless -e $lp;
 my $lead_img = (-e $lp) ? "/".$lp."?v=".fver($lp) : "/assets/img/articles/macro-01-lead.jpg";
@@ -350,7 +352,7 @@ my $lead_html =
     '<div class="es-lead2-body">'.
       '<div class="es-lead2-tag">'.esc($lead_tag_disp).'</div>'.
       '<h2 class="es-lead2-title">'.esc($lead_title_disp).'</h2>'.
-      '<p class="es-lead2-dek">'.esc("In his first presidency he tripled Barcelona\xE2\x80\x99s revenue and hired Pep Guardiola. Back since 2021 and re-elected in March 2026 with 68% of the vote, he has brought the wage bill under control and revenue above \xE2\x82\xAC1bn \xE2\x80\x94 by selling future income and borrowing against a stadium that is only half built.").'</p>'.
+      '<p class="es-lead2-dek">'.esc(dek_sentence($lead->{dek},240)).'</p>'.
       '<div class="es-lead2-cta"><span class="es-lead2-meta">'.art_meta($lead).'</span><span class="link-arw">Read article <span class="arw">→</span></span></div>'.
     '</div>'.
   '</a>';
@@ -873,7 +875,7 @@ HTML
     canonical=>"/posts/$slug", body=>$body);
 }
 
-build_article($_) for @arts;
+build_article($_) for grep { !$_->{standalone} } @arts;   # standalone posts ship as self-contained HTML in /posts (not wrapped by the article template)
 build_article($_) for @PEOPLE;   # in-production stub pages for the people profiles
 
 # ============================================================

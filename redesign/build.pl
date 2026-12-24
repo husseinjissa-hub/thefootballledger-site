@@ -1233,7 +1233,7 @@ render_page(out=>"join.html", active=>"join",
   # Quick "today's move" pulse by group. The clubs cut now lives as a real tracked
   # index on the hero toggle, so it's dropped here to avoid two "FL Clubs" readings.
   my @cards = (
-    { scope=>'all', label=>'FL Football (listed)' },
+    { scope=>'all', label=>'All listed' },
     { scope=>'7',   label=>'Commercial & Kit' },
     { scope=>'6',   label=>'Media & Broadcast' },
     { scope=>'8',   label=>'Football-tech' },
@@ -1315,6 +1315,7 @@ render_page(out=>"join.html", active=>"join",
     .'<p>It is <strong>equal-weighted</strong>: every company counts the same, so the index reflects the whole group rather than being dominated by the largest names. The big figure is the current level; the percentage beside it is the move over the range you choose. Built from delayed end-of-day prices.</p></div></details>'
     .'</section>'
     .'<section class="x-wrap" data-x-index>'
+    .'<div class="x-cards-head">Today&rsquo;s move &middot; by segment</div>'
     .'<div class="x-cards">'.$cards_html.'</div>'
     .'<div class="x-movers" id="xMovers"></div>'
     .$groups_html

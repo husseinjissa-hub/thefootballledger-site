@@ -116,6 +116,24 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
       if (val) { val.textContent = (up ? '+' : '−') + Math.abs(avg).toFixed(2) + '%'; val.className = 'x-card-val x-num ' + (up ? 'x-up' : 'x-down'); }
       if (chg) { chg.textContent = 'today'; chg.className = 'x-card-chg x-card-today'; }
     });
+    // Keep the 'All listed' card in lock-step with the hero's 1D: both read the
+    // official index's last daily step (fl-index.json), not the live quote average,
+    // so the two 'all listed today' figures on the page are always identical.
+    var allCard = root.querySelector('.x-card[data-scope="all"]');
+    if (allCard) {
+      fetch('/data/hist/fl-index.json', { headers: { accept: 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (doc) {
+          if (!doc || !doc.d || doc.d.length < 2) return;
+          var d = doc.d, a = d[d.length - 2][1], b = d[d.length - 1][1];
+          if (!(a > 0)) return;
+          var pc = (b / a - 1) * 100, up = pc >= 0;
+          var val = allCard.querySelector('.x-card-val'), chg = allCard.querySelector('.x-card-chg');
+          if (val) { val.textContent = (up ? '+' : '−') + Math.abs(pc).toFixed(2) + '%'; val.className = 'x-card-val x-num ' + (up ? 'x-up' : 'x-down'); }
+          if (chg) { chg.textContent = 'today'; chg.className = 'x-card-chg x-card-today'; }
+        })
+        .catch(function () {});
+    }
   }
 
   function run(quotes) {

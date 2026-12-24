@@ -458,7 +458,7 @@ h1,h2,h3,h4,.es-lead2-title,.es-card-title,.feed-title,.acard-title,.art-title {
 .rec-item a { display: grid; grid-template-columns: 26px 1fr 48px; gap: 12px; align-items: start; padding: 10px 0; }
 .rec-num { font-family: var(--sans); font-size: 12px; font-weight: 600; color: var(--green); font-variant-numeric: tabular-nums; padding-top: 2px; }
 .rec-mid { min-width: 0; }
-.rec-headline { display: block; font-family: var(--serif); font-size: 15.5px; line-height: 1.28; color: var(--ink); }
+.rec-headline { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-family: var(--serif); font-size: 15.5px; line-height: 1.28; color: var(--ink); }
 .rec-dek { display: block; overflow: hidden; max-height: 2.76em; font-family: var(--sans); font-size: 12px; line-height: 1.38; color: var(--ink-3); margin-top: 4px; }
 .rec-item a:hover .rec-headline { color: var(--green); }
 .rec-thumb { width: 48px; height: 48px; border-radius: 3px; overflow: hidden; border: 1px solid var(--line); background: var(--cream); }

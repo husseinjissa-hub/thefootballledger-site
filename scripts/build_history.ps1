@@ -28,22 +28,43 @@ function Rets($series) { # arithmetic returns between consecutive closes
   return $r
 }
 function Std($a) { if ($a.Count -lt 2) { return 0 } ; $m=($a | Measure-Object -Average).Average; $s=0; foreach($x in $a){ $s+=[Math]::Pow($x-$m,2) }; return [Math]::Sqrt($s/($a.Count-1)) }
+# Splice/scale guard — see build_metrics.ps1 for the rationale. Yahoo sometimes
+# splices a different instrument onto a ticker, giving a series whose closes range
+# orders of magnitude (a real 1y daily series never ranges 100x). We refuse to
+# write such a file at all, so the name renders price-only and never poisons the
+# index. Returns $true when the series is plausibly one real instrument.
+function SeriesOk($series, [double]$maxRatio) {
+  if ($series.Count -lt 2) { return $false }
+  $vals = @($series | ForEach-Object { $_.c })
+  $mn = ($vals | Measure-Object -Minimum).Minimum
+  $mx = ($vals | Measure-Object -Maximum).Maximum
+  if ($mn -le 0) { return $false }
+  return (($mx / $mn) -lt $maxRatio)
+}
 
 # ---- fetch all: daily 1y + weekly 5y ----
 $daily=@{}; $weekly=@{}
 foreach ($s in $all) {
   try {
     $d = Get-Series $s.sym '1d' '1y'; $w = Get-Series $s.sym '1wk' '5y'
-    if ($d.Count -ge 2) { $daily[$s.slug]=$d }
-    if ($w.Count -ge 2) { $weekly[$s.slug]=$w }
-    # per-stock history file (compact [t,c] pairs)
-    $hist = [pscustomobject]@{
-      slug=$s.slug; ticker=$s.ticker; currency=$s.cur;
-      d = @($d | ForEach-Object { ,@($_.t, [Math]::Round($_.c,4)) })
-      w = @($w | ForEach-Object { ,@($_.t, [Math]::Round($_.c,4)) })
+    # Reject a mis-spliced / off-scale series outright: don't map it, don't write
+    # a file, and clear any stale file so the name renders price-only everywhere.
+    if (-not (SeriesOk $d 100)) {
+      $stale = Join-Path $histDir "$($s.slug).json"
+      if (Test-Path $stale) { Remove-Item -LiteralPath $stale -Force }
+      Write-Host ("SKIP hist {0,-20} unusable series (scale/too-few points)" -f $s.slug)
+    } else {
+      if ($d.Count -ge 2) { $daily[$s.slug]=$d }
+      if ((SeriesOk $w 300)) { $weekly[$s.slug]=$w } else { $w = New-Object System.Collections.Generic.List[object] }
+      # per-stock history file (compact [t,c] pairs)
+      $hist = [pscustomobject]@{
+        slug=$s.slug; ticker=$s.ticker; currency=$s.cur;
+        d = @($d | ForEach-Object { ,@($_.t, [Math]::Round($_.c,4)) })
+        w = @($w | ForEach-Object { ,@($_.t, [Math]::Round($_.c,4)) })
+      }
+      [System.IO.File]::WriteAllText((Join-Path $histDir "$($s.slug).json"), ($hist | ConvertTo-Json -Depth 6 -Compress), (New-Object System.Text.UTF8Encoding($false)))
+      Write-Host ("hist {0,-20} d={1,4} w={2,4}" -f $s.slug, $d.Count, $w.Count)
     }
-    [System.IO.File]::WriteAllText((Join-Path $histDir "$($s.slug).json"), ($hist | ConvertTo-Json -Depth 6 -Compress), (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host ("hist {0,-20} d={1,4} w={2,4}" -f $s.slug, $d.Count, $w.Count)
   } catch { Write-Host "FAIL hist $($s.slug) ($($s.sym)): $($_.Exception.Message)" }
   Start-Sleep -Milliseconds 200
 }

@@ -382,17 +382,18 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     // Real price history: redraw the chart from actual closes and set a real
     // 52-week range from the daily series.
     loadHist(slug).then(function (doc) {
-      if (!doc) return;
-      histDoc = doc;
-      // A listing with only a single close has no real series — hide the chart
-      // and range buttons rather than drawing an indicative (synthetic) curve.
-      var enough = (doc.d && doc.d.length >= 2) || (doc.w && doc.w.length >= 2);
+      // No history file at all (404), or only a single close, means there is no
+      // real series — hide the chart and range buttons rather than drawing an
+      // indicative (synthetic) curve. (A name whose feed history is unreliable is
+      // served with no history file, so it lands here and shows price-only.)
+      var enough = doc && ((doc.d && doc.d.length >= 2) || (doc.w && doc.w.length >= 2));
       if (!enough) {
         var cEl = document.getElementById('xChart'); if (cEl) cEl.style.display = 'none';
         var rEl = root.querySelector('.x-ranges'); if (rEl) rEl.style.display = 'none';
         setStat('x-st-52', '—');
         return;
       }
+      histDoc = doc;
       if (doc.d && doc.d.length) {
         var lo2 = Infinity, hi2 = -Infinity, cut = doc.d[doc.d.length - 1][0] - 365 * 86400;
         doc.d.forEach(function (p) { if (p[0] >= cut) { if (p[1] < lo2) lo2 = p[1]; if (p[1] > hi2) hi2 = p[1]; } });

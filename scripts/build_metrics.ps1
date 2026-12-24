@@ -10,6 +10,22 @@ function WeekKey([double]$ts){ $dt=[DateTimeOffset]::FromUnixTimeSeconds([int64]
 function DayKey([double]$ts){ return [DateTimeOffset]::FromUnixTimeSeconds([int64]$ts).UtcDateTime.ToString('yyyy-MM-dd') }
 function Std($a){ if($a.Count -lt 2){return 0}; $m=($a|Measure-Object -Average).Average; $s=0.0; foreach($x in $a){$s+=[Math]::Pow($x-$m,2)}; return [Math]::Sqrt($s/($a.Count-1)) }
 
+# Splice/scale guard: Yahoo occasionally splices a DIFFERENT instrument onto a
+# ticker (e.g. after a merger / ticker reuse), leaving a series whose price range
+# spans orders of magnitude — a real equity's 1y daily closes never range 100x,
+# nor 5y weekly 300x. Such a series is not real data: it poisons the equal-weight
+# index and produces nonsense metrics (fake -100% returns, impossible 52w highs),
+# so we drop it. The name keeps its real live price (from quotes.json / api) and
+# simply renders price-only, exactly like a listing with no feed history.
+function SeriesOk($arr, [double]$maxRatio){
+  if($arr.Count -lt 2){ return $false }
+  $vals = @($arr | ForEach-Object { $_.c })
+  $mn = ($vals | Measure-Object -Minimum).Minimum
+  $mx = ($vals | Measure-Object -Maximum).Maximum
+  if($mn -le 0){ return $false }
+  return (($mx/$mn) -lt $maxRatio)
+}
+
 # load history files -> daily/weekly {t,c} lists
 $daily=@{}; $weekly=@{}
 foreach($f in Get-ChildItem $histDir -Filter *.json){
@@ -17,6 +33,8 @@ foreach($f in Get-ChildItem $histDir -Filter *.json){
   $h = Get-Content $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
   $d = @(); foreach($p in $h.d){ $d += [pscustomobject]@{t=[double]$p[0]; c=[double]$p[1]} }
   $w = @(); foreach($p in $h.w){ $w += [pscustomobject]@{t=[double]$p[0]; c=[double]$p[1]} }
+  if(-not (SeriesOk $d 100)){ Write-Host "DROP unusable daily series (scale) $($h.slug)";  $d = @() }
+  if(-not (SeriesOk $w 300)){ $w = @() }
   $daily[$h.slug]=$d; $weekly[$h.slug]=$w
 }
 

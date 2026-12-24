@@ -675,23 +675,35 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
           gateMsg.className = 'x-gate-msg err'; gateMsg.textContent = 'Please enter a valid email address.'; return;
         }
+        // Turnstile token, when the widget is present (the global footer script
+        // injects it into .x-gate-form once a site key is configured).
+        var gateTw = gateForm.querySelector('.cf-turnstile'), gateToken = '';
+        if (gateTw && window.turnstile) {
+          gateToken = window.turnstile.getResponse(gateTw) || '';
+          if (!gateToken) { gateMsg.className = 'x-gate-msg err'; gateMsg.textContent = 'Please complete the verification, then try again.'; return; }
+        }
         gateBtn.disabled = true; gateMsg.className = 'x-gate-msg'; gateMsg.textContent = 'One moment\u2026';
         fetch('/api/subscribe', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email, company: (gateHp && gateHp.value) || '' })
+          body: JSON.stringify({ email: email, company: (gateHp && gateHp.value) || '', turnstileToken: gateToken })
         }).then(function (r) {
           return r.json().catch(function () { return {}; });
         }).then(function (d) {
           if (d && d.ok) {
             try { localStorage.setItem(LOCK_KEY, '1'); } catch (e) {}
             gateMsg.className = 'x-gate-msg ok';
-            gateMsg.textContent = 'You\u2019re in. Check your inbox to confirm your spot on The Record.';
+            gateMsg.textContent = d.subscribed
+              ? 'You\u2019re in \u2014 full access unlocked. The Record lands every Monday.'
+              : 'You\u2019re in. Check your inbox to confirm your spot on The Record.';
             flushQueue();
             setTimeout(closeGate, 1600);
           } else {
             gateBtn.disabled = false; gateMsg.className = 'x-gate-msg err';
+            if (gateTw && window.turnstile) { try { window.turnstile.reset(gateTw); } catch (e) {} }
             gateMsg.textContent = (d && d.error === 'invalid_email')
               ? 'Please enter a valid email address.'
+              : (d && d.error === 'turnstile_failed')
+              ? 'Verification failed. Please try again.'
               : 'Could not reach the sign-up just now. Please try again in a moment.';
           }
         }).catch(function () {

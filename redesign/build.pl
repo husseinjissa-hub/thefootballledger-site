@@ -1512,7 +1512,9 @@ render_page(out=>"join.html", active=>"join",
     .'<script type="application/json" id="xCmpUniverse">'.$unijson.'</script>'
     .'</section>'
     # Soft email-gate. Two names are free for everyone; adding a third opens this.
-    # Reuses /api/subscribe (double opt-in + honeypot + dedupe). Unlock is
+    # Reuses /api/subscribe (single opt-in when Turnstile is on, else double
+    # opt-in; honeypot + dedupe either way). The footer script injects the
+    # Turnstile widget into .x-gate-form once a site key is set. Unlock is
     # remembered in localStorage so a returning visitor is never asked twice on
     # the same device. Enhancement only: if the script fails, nothing shows.
     .'<div class="x-gate-back" id="xGate"><div class="x-gate" role="dialog" aria-modal="true" aria-labelledby="xGateH">'
@@ -1526,7 +1528,7 @@ render_page(out=>"join.html", active=>"join",
         .'<button type="submit" class="x-gate-btn" id="xGateBtn">Unlock the full compare</button>'
       .'</form>'
       .'<p class="x-gate-msg" id="xGateMsg" role="status" aria-live="polite"></p>'
-      .'<p class="x-gate-note">Double opt-in: we send one note to confirm it&rsquo;s really you. No spam, unsubscribe any time.</p>'
+      .'<p class="x-gate-note">One email, no password &mdash; we&rsquo;ll send a short welcome. No spam, unsubscribe any time.</p>'
     .'</div></div>'
     .'<script defer src="/assets/exchange.js?v='.$EXIXVER.'"></script>';
   utf8::encode($cbody);

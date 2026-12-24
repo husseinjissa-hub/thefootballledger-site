@@ -220,7 +220,7 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
   }
 
   // Draw one or more series into `svg`. seriesList: [{label,color,points,cur}].
-  // `rebase` true → index each series to 100 at its first point (compare view).
+  // `rebase` true → index each series to 1,000 at its first point (compare view).
   function Chart(container, opts) {
     this.container = container;
     this.svg = container.querySelector('.x-chart-svg');
@@ -245,7 +245,9 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     // transform values (rebase for compare)
     var tf = data.map(function (s) {
       var base = rebase ? s.points[0].v : 1;
-      return s.points.map(function (p) { return rebase ? (p.v / base) * 100 : p.v; });
+      // Compare rebases every line to 1,000 at the start of the range — the SAME base
+      // as the Football Ledger Index, so the whole Exchange speaks one language.
+      return s.points.map(function (p) { return rebase ? (p.v / base) * 1000 : p.v; });
     });
     var min = Infinity, max = -Infinity;
     tf.forEach(function (arr) { arr.forEach(function (v) { if (v < min) min = v; if (v > max) max = v; }); });
@@ -341,7 +343,9 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
       for (var i = 0; i < N; i++) { var sum = 0; for (var k = 0; k < per.length; k++) sum += per[k][i]; out.push({ t: t0[i].t, v: sum / per.length * 10 }); }
       return out;
     }
-    var color = document.documentElement.getAttribute('data-theme') === 'dark' ? '#84B090' : '#0C3028';
+    // Line (and its area fill) is coloured by direction: green when the window is up,
+    // red when it is down — matches the up/down tokens in exchange.css.
+    function lineColor(up){ var dark = document.documentElement.getAttribute('data-theme')==='dark'; return up ? (dark?'#3FDC7E':'#13A54B') : (dark?'#FF6B5B':'#E23A2B'); }
     var chart = new Chart(document.getElementById('xIndexChart'), {});
     var val = host.querySelector('.x-ih-val'), chg = host.querySelector('.x-ih-chg');
     var labelEl = host.querySelector('.x-ih-label'), subEl = host.querySelector('.x-ih-sub');
@@ -349,8 +353,8 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     function pointsFor(rk) { if (idxDoc) { var rp = histPoints(idxDoc, rk); if (rp) return rp; } return indexSeries(rk); }
     function render(rk) {
       var points = pointsFor(rk);
-      chart.set([{ label: 'FL', color: color, cur: '', points: points }], rk);
       var last = points[points.length - 1].v, first = points[0].v, pc = (last / first - 1) * 100, up = pc >= 0;
+      chart.set([{ label: 'FL', color: lineColor(up), cur: '', points: points }], rk);
       if (val) val.textContent = last.toFixed(1);
       if (chg) { chg.textContent = (up ? '▲ +' : '▼ −') + Math.abs(pc).toFixed(2) + '%  ' + rk; chg.classList.remove('x-up', 'x-down'); chg.classList.add(up ? 'x-up' : 'x-down'); }
     }
@@ -382,12 +386,12 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     var slug = root.getAttribute('data-slug'), cur = root.getAttribute('data-cur');
     var px = parseFloat(root.getAttribute('data-px'));
     var chart = new Chart(document.getElementById('xChart'), {});
-    var color = '#0C3028';
-    if (document.documentElement.getAttribute('data-theme') === 'dark') color = '#84B090';
+    // Line colour follows the window's direction: green up, red down.
+    function lineColor(up){ var dark = document.documentElement.getAttribute('data-theme')==='dark'; return up ? (dark?'#3FDC7E':'#13A54B') : (dark?'#FF6B5B':'#E23A2B'); }
     var histDoc = null;
     function pointsFor(rangeKey) { if (histDoc) { var rp = histPoints(histDoc, rangeKey); if (rp) return rp; } return series(slug, px, rangeKey); }
     function curRange() { var on = root.querySelector('.x-range.active'); return on ? on.getAttribute('data-range') : '1Y'; }
-    function draw(rangeKey) { chart.set([{ label: root.getAttribute('data-ticker'), color: color, cur: cur, points: pointsFor(rangeKey) }], rangeKey); }
+    function draw(rangeKey) { var pts = pointsFor(rangeKey); var up = pts.length ? pts[pts.length-1].v >= pts[0].v : true; chart.set([{ label: root.getAttribute('data-ticker'), color: lineColor(up), cur: cur, points: pts }], rangeKey); }
     wireRanges(root, draw); draw('1Y');
 
     // quote change + stats (sample: deterministic day move)

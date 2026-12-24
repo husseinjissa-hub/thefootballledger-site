@@ -5,14 +5,14 @@
    themes. Numbers always --sans with tabular figures.
    ============================================================ */
 :root{
-  --x-up:#1E7A4D;        /* gains */
-  --x-up-bg:rgba(30,122,77,.10);
-  --x-down:#B23B30;      /* losses */
-  --x-down-bg:rgba(178,59,48,.10);
+  --x-up:#13A54B;        /* gains — punchier green */
+  --x-up-bg:rgba(19,165,75,.13);
+  --x-down:#E23A2B;      /* losses — punchier red */
+  --x-down-bg:rgba(226,58,43,.13);
 }
 :root[data-theme="dark"]{
-  --x-up:#5FcF93; --x-up-bg:rgba(95,207,147,.14);
-  --x-down:#F07A6E; --x-down-bg:rgba(240,122,110,.14);
+  --x-up:#3FDC7E; --x-up-bg:rgba(63,220,126,.17);
+  --x-down:#FF6B5B; --x-down-bg:rgba(255,107,91,.17);
 }
 .x-up{color:var(--x-up)}
 .x-down{color:var(--x-down)}
@@ -33,8 +33,8 @@
 .fl-ti .s{font-weight:600;letter-spacing:.04em;text-transform:uppercase;opacity:.9}
 .fl-ti .p{opacity:.82;font-variant-numeric:tabular-nums}
 .fl-ti .c{font-weight:600;font-variant-numeric:tabular-nums;font-size:11.5px}
-.fl-ti .c.up{color:#7CECAE}
-.fl-ti .c.down{color:#FF9E93}
+.fl-ti .c.up{color:#5BE89B}
+.fl-ti .c.down{color:#FF8674}
 .fl-ti .a{font-size:9px}
 .fl-ti.bench{opacity:.95}
 .fl-ti.bench .s{opacity:.72}
@@ -76,6 +76,7 @@
 .x-ih-fig{display:flex;align-items:baseline;gap:12px;margin-top:14px}
 .x-ih-val{font-family:var(--sans);font-weight:600;font-size:37px;font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--ink);line-height:1}
 .x-ih-chg{font-family:var(--sans);font-size:15px;font-weight:600}
+.x-ih-note{font-family:var(--sans);font-size:11px;color:var(--ink-3);margin-top:7px;letter-spacing:.01em}
 .x-chart-sm{height:120px;border:none;background:transparent}
 .x-index-hero .x-cross-label{top:4px}
 /* Index methodology disclosure */

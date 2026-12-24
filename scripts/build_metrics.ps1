@@ -29,7 +29,7 @@ function SeriesOk($arr, [double]$maxRatio){
 # load history files -> daily/weekly {t,c} lists
 $daily=@{}; $weekly=@{}
 foreach($f in Get-ChildItem $histDir -Filter *.json){
-  if($f.BaseName -eq 'fl-index' -or $f.BaseName -eq 'fl-clubs-index'){ continue }
+  if($f.BaseName -like 'fl-*index'){ continue }  # skip synthetic index files (fl-index, fl-clubs-index, fl-*-index segments)
   $h = Get-Content $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
   $d = @(); foreach($p in $h.d){ $d += [pscustomobject]@{t=[double]$p[0]; c=[double]$p[1]} }
   $w = @(); foreach($p in $h.w){ $w += [pscustomobject]@{t=[double]$p[0]; c=[double]$p[1]} }
@@ -97,6 +97,26 @@ $clubHist=[pscustomobject]@{ slug='fl-clubs-index'; ticker='FLC'; currency='';
   d=@($clubD|ForEach-Object{ ,@((KeyToEpoch $_.k),$_.c) }); w=@($clubW|ForEach-Object{ ,@((KeyToEpoch $_.k),$_.c) }) }
 [System.IO.File]::WriteAllText((Join-Path $histDir 'fl-clubs-index.json'), ($clubHist|ConvertTo-Json -Depth 6 -Compress), (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ("CLUBS INDEX members={0} d={1} w={2}  latest weekly level={3}" -f $clubSlugs.Count,$clubD.Count,$clubW.Count, $clubW[$clubW.Count-1].c)
+
+# ---- Industry / segment indices: one equal-weight return index per listed layer,
+# built by the same engine as the Clubs index. Lets Compare line industries up
+# against each other and against the market. (Clubs = layer 3 is already built above.)
+$segments = @(
+  @{ slug='fl-commercial-index'; ticker='FLCM'; layer=7 },
+  @{ slug='fl-media-index';      ticker='FLMD'; layer=6 },
+  @{ slug='fl-ftech-index';      ticker='FLFT'; layer=8 },
+  @{ slug='fl-venues-index';     ticker='FLTV'; layer=9 }
+)
+foreach($seg in $segments){
+  $segSlugs=@(); foreach($r in $j.constituents){ if($r.tradable -and $r.layer -eq $seg.layer){ $segSlugs += $r.slug } }
+  $segW = BuildIndex $weekly 'week' $segSlugs
+  if($segW.Count -lt 1){ Write-Host "SKIP segment $($seg.slug) (no data)"; continue }
+  $segD = AnchorDaily (BuildIndex $daily 'day' $segSlugs) $segW
+  $segHist=[pscustomobject]@{ slug=$seg.slug; ticker=$seg.ticker; currency='';
+    d=@($segD|ForEach-Object{ ,@((KeyToEpoch $_.k),$_.c) }); w=@($segW|ForEach-Object{ ,@((KeyToEpoch $_.k),$_.c) }) }
+  [System.IO.File]::WriteAllText((Join-Path $histDir ($seg.slug + '.json')), ($segHist|ConvertTo-Json -Depth 6 -Compress), (New-Object System.Text.UTF8Encoding($false)))
+  Write-Host ("SEGMENT {0,-22} members={1,2} d={2} w={3}  latest weekly level={4}" -f $seg.slug,$segSlugs.Count,$segD.Count,$segW.Count, $segW[$segW.Count-1].c)
+}
 
 # weekly return series on calendar-week grid, as key-ordered
 function WeeklyRetByKey($series){

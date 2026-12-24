@@ -1469,6 +1469,11 @@ render_page(out=>"join.html", active=>"join",
   # The Football Ledger Index leads the universe so you can benchmark any name against football's own market.
   push @uni, { slug=>'fl-index', name=>'The Football Ledger Index', ticker=>'FL INDEX', cur=>'', px=>1000, kind=>'index', ex=>'Football Ledger' };
   push @uni, { slug=>'fl-clubs-index', name=>'FL Clubs Index', ticker=>'FL CLUBS', cur=>'', px=>1000, kind=>'index', ex=>'Football Ledger' };
+  # Industry / segment indices — one per listed layer, so you can line industries up against each other.
+  push @uni, { slug=>'fl-commercial-index', name=>'FL Commercial & Kit Index', ticker=>'FL COMMERCIAL', cur=>'', px=>1000, kind=>'index', ex=>'Football Ledger' };
+  push @uni, { slug=>'fl-media-index', name=>'FL Media & Broadcasting Index', ticker=>'FL MEDIA', cur=>'', px=>1000, kind=>'index', ex=>'Football Ledger' };
+  push @uni, { slug=>'fl-ftech-index', name=>'FL Football-Tech Index', ticker=>'FL FOOTBALL-TECH', cur=>'', px=>1000, kind=>'index', ex=>'Football Ledger' };
+  push @uni, { slug=>'fl-venues-index', name=>'FL Ticketing & Venues Index', ticker=>'FL TICKETING', cur=>'', px=>1000, kind=>'index', ex=>'Football Ledger' };
   for my $r (@opts) { push @uni, { slug=>$r->{slug}, name=>$r->{name}, ticker=>$r->{ticker}, cur=>$r->{currency}, px=>$r->{sample}+0, kind=>'stock', ex=>$r->{exchange} }; }
   for my $b (@{$X->{benchmarks}}) { push @uni, { slug=>$b->{slug}, name=>$b->{name}, ticker=>$b->{ticker}, cur=>'', px=>$b->{sample}+0, kind=>'index', ex=>'Benchmark index' }; }
   my $unijson = JSON::PP->new->canonical->encode(\@uni);
@@ -1476,6 +1481,7 @@ render_page(out=>"join.html", active=>"join",
     # A two-name head-to-head leads so the page loads a free comparison by
     # default and never pops the unlock gate unprompted on first paint.
     ['Man Utd vs the Index','manchester-united,fl-index'],
+    ['Compare by segment','fl-index,fl-clubs-index,fl-commercial-index,fl-media-index,fl-ftech-index,fl-venues-index'],
     ['Football vs the market','fl-index,sp-500,ftse-100'],
     ['Clubs vs the market','fl-clubs-index,fl-index,sp-500'],
     ['Istanbul Three','galatasaray,fenerbahce,besiktas'],
@@ -1499,7 +1505,8 @@ render_page(out=>"join.html", active=>"join",
     .'<div class="x-ranges" role="tablist">'.join('', map { '<button class="x-range'.($_ eq '1Y'?' active':'').'" data-range="'.$_.'">'.$_.'</button>' } qw(1W 1M 3M 6M 1Y 5Y Max)).'</div>'
     .'<div class="x-chart" id="xCmpChart"><svg class="x-chart-svg" width="100%" height="100%" preserveAspectRatio="none"></svg><div class="x-cross-label"></div></div>'
     .'<div class="x-cmp-legend" id="xCmpLegend"></div>'
-    .'<p class="x-foot-note">Rebased to 100 at the start of the shared window, from delayed end-of-day prices &mdash; for information only, not investment advice.</p>'
+    .'<div class="x-cmp-why" id="xCmpWhy"></div>'
+    .'<p class="x-foot-note">Rebased to 1,000 at the start of the shared window, from delayed end-of-day prices &mdash; for information only, not investment advice.</p>'
     .'<script type="application/json" id="xCmpUniverse">'.$unijson.'</script>'
     .'</section>'
     # Soft email-gate. Two names are free for everyone; adding a third opens this.

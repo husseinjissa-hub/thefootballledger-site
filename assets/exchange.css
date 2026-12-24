@@ -173,6 +173,11 @@
 .x-cross-label.on{opacity:1}
 .x-cross-label .d{color:var(--ink-3);font-size:11px;margin-right:8px}
 .x-cmp-legend{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0 0}
+.x-cmp-why{margin:20px 0 0;padding:16px 18px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius)}
+.x-cmp-why:empty{display:none}
+.x-cmp-why-h{font-family:var(--sans);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin:0 0 7px}
+.x-cmp-why-b{font-family:var(--serif);font-size:15px;line-height:1.5;color:var(--ink-2);margin:0}
+.x-cmp-why-b strong{color:var(--ink);font-weight:600}
 .x-cmp-leg{display:inline-flex;align-items:center;gap:7px;font-family:var(--sans);font-size:13px;color:var(--ink)}
 .x-cmp-leg .sw{width:12px;height:3px;border-radius:2px;display:inline-block}
 .x-cmp-leg .v{font-variant-numeric:tabular-nums;font-weight:600}

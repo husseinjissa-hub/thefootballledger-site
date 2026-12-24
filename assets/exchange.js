@@ -498,9 +498,11 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
 
     function build() {
       updateURL();
+      var whyEl = document.getElementById('xCmpWhy');
       if (!picked.length) {
         chartEl.querySelector('.x-chart-svg').innerHTML = '';
         legend.innerHTML = '<span class="x-stat-k">Search a name above, or pick a quick compare.</span>';
+        if (whyEl) whyEl.innerHTML = '';
         return;
       }
       var snap = picked.slice(), rk = rangeKey, myseq = ++buildSeq;
@@ -523,7 +525,47 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
             + ' <span class="v ' + (change >= 0 ? 'x-up' : 'x-down') + '">' + (change >= 0 ? '+' : '−') + Math.abs(change).toFixed(1) + '%</span>'
             + '<span class="x" data-rm="' + i + '" title="Remove">×</span></span>';
         }).join('');
+        renderWhy(sl, snap, rk);
       });
+    }
+    // Data-driven read of the comparison — who led, who trailed, the spread, and
+    // when the gap was widest. Straight from the rebased series; states facts, never
+    // guesses causes. Built to extend later (pre-written notes / live AI).
+    function rangeWord(rk) {
+      return { '1W': 'the past week', '1M': 'the past month', '3M': 'the past 3 months', '6M': 'the past 6 months', '1Y': 'the past year', '5Y': 'the past 5 years', 'Max': 'the full history' }[rk] || ('the ' + rk + ' window');
+    }
+    function fmtPc(x) { return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1) + '%'; }
+    function renderWhy(sl, snap, rk) {
+      var whyEl = document.getElementById('xCmpWhy'); if (!whyEl) return;
+      if (!sl || sl.length < 2) { whyEl.innerHTML = ''; return; }
+      var rows = sl.map(function (s, i) {
+        var p = s.points; return { name: snap[i].name, color: s.color, chg: (p[p.length - 1].v / p[0].v - 1) * 100 };
+      });
+      var lead = rows[0], lag = rows[0];
+      rows.forEach(function (r) { if (r.chg > lead.chg) lead = r; if (r.chg < lag.chg) lag = r; });
+      var spread = lead.chg - lag.chg;
+      // Rebase each series to its own start so the "widest gap" reflects performance
+      // divergence, not the different absolute levels the indices begin the window at.
+      var based = sl.map(function (s) { var b = s.points[0].v || 1; return s.points.map(function (p) { return p.v / b; }); });
+      var N = based[0].length, wIdx = 0, wGap = -1;
+      for (var k = 0; k < N; k++) {
+        var mn = Infinity, mx = -Infinity;
+        for (var j = 0; j < based.length; j++) { var v = based[j][k]; if (v < mn) mn = v; if (v > mx) mx = v; }
+        if (mx - mn > wGap) { wGap = mx - mn; wIdx = k; }
+      }
+      var when = fmtDate(sl[0].points[wIdx].t, rk);
+      var body;
+      if (sl.length === 2) {
+        var a = rows[0], b = rows[1], ahead = a.chg >= b.chg ? a : b, behind = a.chg >= b.chg ? b : a;
+        body = '<strong>' + ahead.name + '</strong> ' + fmtPc(ahead.chg) + ' vs <strong>' + behind.name + '</strong> ' + fmtPc(behind.chg)
+          + ' over ' + rangeWord(rk) + ' — ' + ahead.name + ' ahead by <strong>' + spread.toFixed(1) + ' points</strong>. '
+          + 'The two moved closest early on and diverged most around <strong>' + when + '</strong>.';
+      } else {
+        body = 'Over ' + rangeWord(rk) + ', <strong>' + lead.name + '</strong> leads (' + fmtPc(lead.chg) + ') and <strong>'
+          + lag.name + '</strong> trails (' + fmtPc(lag.chg) + ') — a <strong>' + spread.toFixed(0) + '-point</strong> spread across the group. '
+          + 'The gap between best and worst was widest around <strong>' + when + '</strong>.';
+      }
+      whyEl.innerHTML = '<div class="x-cmp-why-h">What the data shows</div><p class="x-cmp-why-b">' + body + '</p>';
     }
     function updateURL() {
       var q = picked.map(function (p) { return p.slug; }).join(',');

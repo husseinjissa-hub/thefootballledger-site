@@ -276,19 +276,6 @@
                        "symbol":  "CMCSA"
                    },
                    {
-                       "slug":  "paramount",
-                       "ticker":  "PARA",
-                       "bench":  false,
-                       "price":  2.36,
-                       "pct":  -3.67,
-                       "prevClose":  2.45,
-                       "weekAgo":  1.695,
-                       "monthAgo":  2.72,
-                       "currency":  "USD",
-                       "asof":  "2026-12-23",
-                       "symbol":  "PARA"
-                   },
-                   {
                        "slug":  "canal-plus",
                        "ticker":  "CAN",
                        "bench":  false,
@@ -796,30 +783,30 @@
                        "symbol":  "EURUSD=X"
                    },
                    {
-                       "slug":  "warner-bros-discovery",
-                       "ticker":  "WBD",
+                       "slug":  "paramount",
+                       "ticker":  "SKYD",
                        "bench":  false,
-                       "price":  30.95,
-                       "pct":  null,
-                       "prevClose":  null,
-                       "weekAgo":  null,
-                       "monthAgo":  null,
+                       "price":  8.77,
+                       "pct":  3.42,
+                       "prevClose":  8.48,
+                       "weekAgo":  8.45,
+                       "monthAgo":  6.5,
                        "currency":  "USD",
-                       "asof":  "2026-10-05",
-                       "symbol":  "WBD"
+                       "asof":  "2026-12-24",
+                       "symbol":  "SKYD"
                    },
                    {
-                       "slug":  "electronic-arts",
-                       "ticker":  "EA",
+                       "slug":  "gambling-com",
+                       "ticker":  "GRSD",
                        "bench":  false,
-                       "price":  209.7,
-                       "pct":  null,
-                       "prevClose":  null,
-                       "weekAgo":  null,
-                       "monthAgo":  null,
+                       "price":  0.5847,
+                       "pct":  -10.87,
+                       "prevClose":  0.656,
+                       "weekAgo":  0.277,
+                       "monthAgo":  0.399,
                        "currency":  "USD",
-                       "asof":  "2026-08-04",
-                       "symbol":  "EA"
+                       "asof":  "2026-12-24",
+                       "symbol":  "GRSD"
                    }
                ]
 }

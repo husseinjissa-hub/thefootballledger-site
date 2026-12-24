@@ -162,16 +162,9 @@ const SYMBOLS =
    {
       "bench" : false,
       "cur" : "USD",
-      "slug" : "warner-bros-discovery",
-      "sym" : "WBD",
-      "ticker" : "WBD"
-   },
-   {
-      "bench" : false,
-      "cur" : "USD",
       "slug" : "paramount",
-      "sym" : "PARA",
-      "ticker" : "PARA"
+      "sym" : "SKYD",
+      "ticker" : "SKYD"
    },
    {
       "bench" : false,
@@ -316,13 +309,6 @@ const SYMBOLS =
    {
       "bench" : false,
       "cur" : "USD",
-      "slug" : "electronic-arts",
-      "sym" : "EA",
-      "ticker" : "EA"
-   },
-   {
-      "bench" : false,
-      "cur" : "USD",
       "slug" : "spotify",
       "sym" : "SPOT",
       "ticker" : "SPOT"
@@ -373,8 +359,8 @@ const SYMBOLS =
       "bench" : false,
       "cur" : "USD",
       "slug" : "gambling-com",
-      "sym" : "GAMB",
-      "ticker" : "GAMB"
+      "sym" : "GRSD",
+      "ticker" : "GRSD"
    },
    {
       "bench" : false,

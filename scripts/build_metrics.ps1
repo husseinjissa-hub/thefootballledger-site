@@ -29,7 +29,7 @@ function SeriesOk($arr, [double]$maxRatio){
 # load history files -> daily/weekly {t,c} lists
 $daily=@{}; $weekly=@{}
 foreach($f in Get-ChildItem $histDir -Filter *.json){
-  if($f.BaseName -eq 'fl-index'){ continue }
+  if($f.BaseName -eq 'fl-index' -or $f.BaseName -eq 'fl-clubs-index'){ continue }
   $h = Get-Content $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
   $d = @(); foreach($p in $h.d){ $d += [pscustomobject]@{t=[double]$p[0]; c=[double]$p[1]} }
   $w = @(); foreach($p in $h.w){ $w += [pscustomobject]@{t=[double]$p[0]; c=[double]$p[1]} }
@@ -46,9 +46,10 @@ function Bucket($series,[string]$mode){
 # ---- Football Ledger Index: equal-weight RETURN index (chained), robust to
 # members with different listing histories. Each period, level *= (1 + mean of
 # the weekly returns of members present that period). Base 1000. ----
-function BuildIndex($seriesMap,[string]$mode){
+function BuildIndex($seriesMap,[string]$mode,$slugs){
+  if(-not $slugs){ $slugs = $stockSlugs }
   $memRet=@{}; $keyset=@{}
-  foreach($sl in $stockSlugs){ if($seriesMap[$sl] -and $seriesMap[$sl].Count -ge 2){
+  foreach($sl in $slugs){ if($seriesMap[$sl] -and $seriesMap[$sl].Count -ge 2){
     $b=Bucket $seriesMap[$sl] $mode; $ks=@($b.Keys); $r=@{}
     for($i=1;$i -lt $ks.Count;$i++){ $p=$b[$ks[$i-1]]; if($p){ $r[$ks[$i]]=(($b[$ks[$i]]/$p)-1) } }
     $memRet[$sl]=$r; foreach($k in $ks){ $keyset[$k]=$true } } }
@@ -70,6 +71,17 @@ $idxHist=[pscustomobject]@{ slug='fl-index'; ticker='FLX'; currency='';
   d=@($idxD|ForEach-Object{ ,@((KeyToEpoch $_.k),$_.c) }); w=@($idxW|ForEach-Object{ ,@((KeyToEpoch $_.k),$_.c) }) }
 [System.IO.File]::WriteAllText((Join-Path $histDir 'fl-index.json'), ($idxHist|ConvertTo-Json -Depth 6 -Compress), (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ("INDEX d={0} w={1}  latest weekly level={2}" -f $idxD.Count,$idxW.Count, $idxW[$idxW.Count-1].c)
+
+# ---- FL Clubs Index: the same equal-weight return index, restricted to listed
+# clubs (layer 3). A football-only cut of the market, benchmarkable in Compare
+# and toggleable on the index hero. ----
+$clubSlugs = @(); foreach($r in $j.constituents){ if($r.tradable -and $r.layer -eq 3){ $clubSlugs += $r.slug } }
+$clubW = BuildIndex $weekly 'week' $clubSlugs
+$clubD = BuildIndex $daily  'day'  $clubSlugs
+$clubHist=[pscustomobject]@{ slug='fl-clubs-index'; ticker='FLC'; currency='';
+  d=@($clubD|ForEach-Object{ ,@((KeyToEpoch $_.k),$_.c) }); w=@($clubW|ForEach-Object{ ,@((KeyToEpoch $_.k),$_.c) }) }
+[System.IO.File]::WriteAllText((Join-Path $histDir 'fl-clubs-index.json'), ($clubHist|ConvertTo-Json -Depth 6 -Compress), (New-Object System.Text.UTF8Encoding($false)))
+Write-Host ("CLUBS INDEX members={0} d={1} w={2}  latest weekly level={3}" -f $clubSlugs.Count,$clubD.Count,$clubW.Count, $clubW[$clubW.Count-1].c)
 
 # weekly return series on calendar-week grid, as key-ordered
 function WeeklyRetByKey($series){

@@ -67,6 +67,10 @@
 /* ---------- Ledger Football Index hero ---------- */
 .x-index-hero{display:grid;grid-template-columns:260px 1fr;gap:28px;align-items:center;border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px;margin:28px 0 0;background:var(--paper)}
 @media(max-width:700px){.x-index-hero{grid-template-columns:1fr;gap:12px}}
+.x-ih-toggle{display:inline-flex;gap:2px;margin:0 0 12px;padding:2px;border:1px solid var(--line);border-radius:999px;background:var(--paper)}
+.x-ih-tab{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--ink-3);background:none;border:0;border-radius:999px;padding:4px 12px;cursor:pointer;transition:background .15s,color .15s}
+.x-ih-tab:hover{color:var(--ink)}
+.x-ih-tab.active{background:var(--ink);color:var(--paper)}
 .x-ih-label{font-family:var(--serif);font-size:20px;font-weight:500;color:var(--ink);line-height:1.15}
 .x-ih-sub{font-family:var(--sans);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin-top:3px}
 .x-ih-fig{display:flex;align-items:baseline;gap:12px;margin-top:14px}

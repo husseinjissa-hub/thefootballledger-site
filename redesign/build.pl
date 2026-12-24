@@ -1228,8 +1228,9 @@ render_page(out=>"join.html", active=>"join",
     my @t = (['Markets','/exchange'], ['Fan Tokens','/exchange/fan-tokens'], ['Compare','/exchange/compare']);
     return '<div class="x-subnav">'.join('', map { '<a href="'.$_->[1].'"'.($_->[0] eq $act ? ' class="on"' : '').'>'.esc($_->[0]).'</a>' } @t).'</div>'; };
 
+  # Quick "today's move" pulse by group. The clubs cut now lives as a real tracked
+  # index on the hero toggle, so it's dropped here to avoid two "FL Clubs" readings.
   my @cards = (
-    { scope=>'3',   label=>'FL Clubs Index' },
     { scope=>'all', label=>'FL Football (listed)' },
     { scope=>'7',   label=>'Commercial & Kit' },
     { scope=>'8',   label=>'Football-tech' },
@@ -1294,7 +1295,12 @@ render_page(out=>"join.html", active=>"join",
     .'</section>'
     .'<section class="x-wrap">'.$subnav->('Markets').'</section>'
     .'<section class="x-wrap"><div class="x-index-hero" data-x-index-hero>'
-    .'<div class="x-ih-side"><div class="x-ih-label">The Football Ledger Index</div><div class="x-ih-sub">Equal-weight &middot; all listed names</div>'
+    .'<div class="x-ih-side">'
+    .'<div class="x-ih-toggle" role="tablist" aria-label="Index">'
+    .'<button class="x-ih-tab active" data-index="fl-index" data-label="The Football Ledger Index" data-sub="Equal-weight &middot; all listed names">All listed</button>'
+    .'<button class="x-ih-tab" data-index="fl-clubs-index" data-label="FL Clubs Index" data-sub="Equal-weight &middot; listed clubs only">Clubs</button>'
+    .'</div>'
+    .'<div class="x-ih-label">The Football Ledger Index</div><div class="x-ih-sub">Equal-weight &middot; all listed names</div>'
     .'<div class="x-ih-fig"><span class="x-ih-val x-num">&mdash;</span><span class="x-ih-chg x-num"></span></div>'
     .'<div class="x-ih-ranges x-ranges" role="tablist">'.join('', map { '<button class="x-range'.($_ eq '1Y'?' active':'').'" data-range="'.$_.'">'.$_.'</button>' } qw(1M 3M 6M YTD 1Y 5Y)).'</div></div>'
     .'<div class="x-ih-chart x-chart x-chart-sm" id="xIndexChart"><svg class="x-chart-svg" width="100%" height="100%" preserveAspectRatio="none"></svg><div class="x-cross-label"></div></div>'
@@ -1452,6 +1458,7 @@ render_page(out=>"join.html", active=>"join",
   my @uni;
   # The Football Ledger Index leads the universe so you can benchmark any name against football's own market.
   push @uni, { slug=>'fl-index', name=>'The Football Ledger Index', ticker=>'FL INDEX', cur=>'', px=>1000, kind=>'index', ex=>'Football Ledger' };
+  push @uni, { slug=>'fl-clubs-index', name=>'FL Clubs Index', ticker=>'FL CLUBS', cur=>'', px=>1000, kind=>'index', ex=>'Football Ledger' };
   for my $r (@opts) { push @uni, { slug=>$r->{slug}, name=>$r->{name}, ticker=>$r->{ticker}, cur=>$r->{currency}, px=>$r->{sample}+0, kind=>'stock', ex=>$r->{exchange} }; }
   for my $b (@{$X->{benchmarks}}) { push @uni, { slug=>$b->{slug}, name=>$b->{name}, ticker=>$b->{ticker}, cur=>'', px=>$b->{sample}+0, kind=>'index', ex=>'Benchmark index' }; }
   my $unijson = JSON::PP->new->canonical->encode(\@uni);
@@ -1460,6 +1467,7 @@ render_page(out=>"join.html", active=>"join",
     # default and never pops the unlock gate unprompted on first paint.
     ['Man Utd vs the Index','manchester-united,fl-index'],
     ['Football vs the market','fl-index,sp-500,ftse-100'],
+    ['Clubs vs the market','fl-clubs-index,fl-index,sp-500'],
     ['Istanbul Three','galatasaray,fenerbahce,besiktas'],
     ['Lisbon giants','benfica,fc-porto,sporting-cp'],
     ['Danish league','fc-kobenhavn,brondby,aarhus-agf,aab-aalborg'],

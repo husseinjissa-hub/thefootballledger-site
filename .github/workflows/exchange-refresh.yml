@@ -1,0 +1,62 @@
+name: Exchange daily refresh
+
+# Refreshes the real end-of-day data behind The Exchange — prices (quotes.json),
+# the history charts (data/hist/*.json) and the derived metrics (metrics.json) —
+# then rebuilds the site and commits the result, which triggers a Vercel deploy.
+#
+# Live top-of-page equity quotes already refresh on their own via api/quotes.js
+# (a Vercel edge function that hits Yahoo directly). This job keeps the committed
+# history + metrics advancing day by day so the charts and key-metrics panels
+# don't go stale.
+#
+# Fully hands-off: runs in the cloud on a schedule, needs no local machine, and
+# uses the built-in GITHUB_TOKEN (contents: write) to push — nothing to set up.
+# If Yahoo throttles the run on a given night, the per-symbol try/catch simply
+# keeps the last good data (no diff -> no commit), so it degrades gracefully.
+#
+# Runs on windows-latest so the existing PowerShell scripts and Strawberry Perl
+# (preinstalled on the image) behave exactly as they do locally.
+
+on:
+  schedule:
+    - cron: '0 23 * * *'   # 23:00 UTC daily, after the US/UK/EU closes have settled
+  workflow_dispatch: {}      # also runnable by hand from the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: exchange-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Refresh quotes, history and metrics (Yahoo EOD)
+        shell: pwsh
+        run: |
+          ./scripts/fetch_quotes.ps1
+          ./scripts/build_history.ps1
+          ./scripts/build_metrics.ps1
+
+      - name: Rebuild the static site
+        shell: pwsh
+        run: perl redesign/build.pl
+
+      - name: Commit and push if the data changed
+        shell: pwsh
+        run: |
+          git config user.name  "ledger-exchange-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ([string]::IsNullOrWhiteSpace((git status --porcelain))) {
+            Write-Host "No data changes today — nothing to commit."
+            exit 0
+          }
+          git commit -m "chore(exchange): daily end-of-day data refresh"
+          if ($LASTEXITCODE -ne 0) { throw "commit failed" }
+          git push
+          if ($LASTEXITCODE -ne 0) { throw "push failed" }

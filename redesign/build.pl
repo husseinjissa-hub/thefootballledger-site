@@ -1,5 +1,6 @@
 use strict; use warnings;
 use Digest::SHA qw(sha1_hex);
+use JSON::PP;
 # Static-site generator for the redesign. Run from repo root:  perl redesign/build.pl
 # Assembles pages from shared partials (head/header/footer) + page bodies + content.json data.
 # No per-page duplication: the design system lives in assets/redesign.css and these partials.
@@ -16,6 +17,10 @@ my $header = slurp("redesign/partials/header.html");
 my $footer = slurp("redesign/partials/footer.html");
 # Cache-bust the stylesheet by its content hash so CSS edits reach browsers (and only then).
 my $CSSVER = fver("assets/redesign.css");
+# The Exchange assets (content-hash cache-bust, same scheme as the stylesheet).
+my $EXVER   = fver("assets/exchange.css");
+my $EXJSVER = fver("assets/exchange-ticker.js");
+my $EXIXVER = fver("assets/exchange.js");
 
 sub render_page {
   my (%o) = @_;   # out,title,desc,canonical,active,body
@@ -24,8 +29,10 @@ sub render_page {
   $h =~ s/\{\{DESC\}\}/$o{desc}/g;
   $h =~ s/\{\{CANONICAL\}\}/$o{canonical}/g;
   $h =~ s/\{\{CSSV\}\}/$CSSVER/g;
+  $h =~ s/\{\{EXV\}\}/$EXVER/g;
+  $h =~ s/\{\{EXJS\}\}/$EXJSVER/g;
   my $hdr = $header;
-  for my $k (qw(OVERVIEW ECOSYSTEM LEDGER ENTITIES BRIEFING ABOUT JOIN)) {
+  for my $k (qw(OVERVIEW ECOSYSTEM LEDGER ENTITIES EXCHANGE BRIEFING ABOUT JOIN)) {
     my $val = (lc($k) eq ($o{active}//'')) ? 'class="active"' : '';
     $hdr =~ s/\{\{ACTIVE_$k\}\}/$val/g;
   }
@@ -317,7 +324,7 @@ $bySlug{'profile-michele-kang'} = $kang;
 my $khaldoon = {slug=>'profile-khaldoon-al-mubarak', name=>'Khaldoon Al Mubarak', blurb=>"Abu Dhabi's link to world football.", title=>"Khaldoon Al Mubarak built Abu Dhabi's football empire. Now it faces its biggest test.", type=>'Profile', theme=>'', layer=>'', date=>'2026-11-27', read=>8, status=>'live', featured=>0, is_person=>1, url=>'/posts/profile-khaldoon-al-mubarak.html', author=>'Marcus Puhalj', author_url=>'https://www.linkedin.com/in/marcus-puhalj-47706a385/', author_img=>'assets/img/authors/marcus-puhalj.jpg', dek=>"Chairman of Manchester City and City Football Group, and chief executive of Mubadala: Khaldoon Al Mubarak is Abu Dhabi's link to the football world. The verdict against City now tests the network he built."};
 $bySlug{'profile-khaldoon-al-mubarak'} = $khaldoon;
 # Joan Laporta — People profile promoted to a live article and This Week lead (author Ali Ahmed).
-my $laporta = {slug=>'profile-joan-laporta', name=>'Joan Laporta', blurb=>"Barcelona\xE2\x80\x99s second recovery.", title=>"Joan Laporta built Barcelona\xE2\x80\x99s golden era once. His second recovery runs through the Camp Nou.", type=>'Profile', theme=>'', layer=>'', date=>'2026-12-12', read=>9, status=>'live', featured=>0, is_person=>1, url=>'/posts/profile-joan-laporta.html', author=>'Ali Ahmed', author_url=>'https://www.linkedin.com/in/ali-ahmed-423892196/', author_img=>'assets/img/authors/ali-ahmed.jpg', dek=>"In his first presidency he tripled Barcelona\xE2\x80\x99s revenue and hired Pep Guardiola. Back since 2021 and re-elected in March 2026 with 68% of the vote, he has brought the wage bill under control and revenue above \xE2\x82\xAC1bn, by selling future income and borrowing against a stadium that is only half built."};
+my $laporta = {slug=>'profile-joan-laporta', name=>'Joan Laporta', blurb=>"Barcelona\xE2\x80\x99s second recovery.", title=>"Joan Laporta built Barcelona\xE2\x80\x99s golden era once. His second recovery runs through Camp Nou.", type=>'Profile', theme=>'', layer=>'', date=>'2026-12-12', read=>9, status=>'live', featured=>0, is_person=>1, url=>'/posts/profile-joan-laporta.html', author=>'Ali Ahmed', author_url=>'https://www.linkedin.com/in/ali-ahmed-423892196/', author_img=>'assets/img/authors/ali-ahmed.jpg', dek=>"In his first presidency he tripled Barcelona\xE2\x80\x99s revenue and hired Pep Guardiola. Back since 2021 and re-elected in March 2026 with 68% of the vote, he has brought the wage bill under control and revenue above \xE2\x82\xAC1bn, by selling future income and borrowing against a stadium that is only half built."};
 $bySlug{'profile-joan-laporta'} = $laporta;
 # Truncate to the last full sentence within ~n chars (clean, no mid-sentence cut).
 sub dek_sentence { my ($s,$n)=@_; $s//=''; $n||=170; return $s if length($s)<=$n; my $c=substr($s,0,$n+12); return $1 if $c =~ /^(.*[.!?])(?:\s|$)/s; $c=substr($s,0,$n); $c=~s/\s+\S*$//; return $c.'…'; }
@@ -1116,6 +1123,431 @@ render_page(out=>"join.html", active=>"join",
   title=>"Join the Ledger — The Football Ledger",
   desc=>"Join The Football Ledger. We're looking for curious minds, clear thinkers, and structured writers — analysts, students, and industry insiders who understand football is a business.",
   canonical=>"/join", body=>slurp("redesign/pages/join.html"));
+
+# ============================================================
+#  THE EXCHANGE — football markets (index page)
+#  Universe lives in content/exchange.json; tables are rendered
+#  server-side for SEO. assets/exchange.js adds the live layer
+#  (change %, sparklines, index cards) and swaps sample → live
+#  once /api/quotes is wired. The site-wide ticker lives in the
+#  header partial and is hydrated by assets/exchange-ticker.js.
+# ============================================================
+{
+  my $X = JSON::PP->new->utf8->decode(slurp("content/exchange.json"));
+  my %bylayer; push @{$bylayer{$_->{layer}}}, $_ for @{$X->{constituents}};
+
+  # Real finance metrics (returns, volatility, dual beta, drawdown) keyed by slug.
+  # Generated by scripts/build_metrics.ps1 -> metrics.json. Missing file / name
+  # is handled gracefully (panel is simply omitted).
+  my %metrics;
+  if (-e "metrics.json") {
+    my $M = eval { JSON::PP->new->utf8->decode(slurp("metrics.json")) };
+    if ($M && $M->{metrics}) { $metrics{$_->{slug}} = $_ for @{$M->{metrics}}; }
+  }
+
+  # Live Ledger articles, newest first — the pool the detail-page "From the
+  # Ledger" panel draws on (matched by name, then by layer as context).
+  my @live_arts = sort { ($b->{date}||'') cmp ($a->{date}||'') }
+                  grep { ($_->{status}//'') eq 'live' && $_->{url} && $_->{title} } @arts;
+
+  my $cur_sym = sub { my($c)=@_; $c//=''; return $c eq 'USD'?'$':$c eq 'EUR'?"\xE2\x82\xAC":$c eq 'GBP'?"\xC2\xA3":$c eq 'TRY'?"\xE2\x82\xBA":$c eq 'AUD'?'A$':''; };
+  my $fmtpx = sub { my($c,$n)=@_; my $v = sprintf(($n>=1?'%.2f':'%.3f'),$n); return $c eq 'GBX' ? $v.'p' : $cur_sym->($c).$v; };
+  my $xlogo = sub {
+    my($r)=@_;
+    if ($r->{entitySlug}) { my $p=logo_path($r->{entitySlug}); return $p if $p; }
+    for my $ext (qw(png svg jpg jpeg ico webp gif)) { my $p="assets/img/exchange/logos/$r->{slug}.$ext"; return $p if -e $p; }
+    return '';
+  };
+  # Official domains, slug -> domain. Used only as a fallback when no local logo
+  # exists: the crest is then hot-linked live from DuckDuckGo's icon service
+  # (higher real-logo hit-rate than Google's favicon CDN, which returns blank
+  # generic marks for many finance tickers). We never host the trademarked image
+  # ourselves. Any slug missing here (or whose icon fails) shows its lettered
+  # badge instead (via the onerror fallback below).
+  my %logodomain = (
+    'manchester-united'=>'manutd.com', 'juventus'=>'juventus.com', 'as-roma'=>'asroma.com',
+    'lazio'=>'sslazio.it', 'borussia-dortmund'=>'bvb.de', 'ajax'=>'ajax.nl',
+    'benfica'=>'slbenfica.pt', 'sporting-cp'=>'sporting.pt', 'fc-porto'=>'fcporto.pt',
+    'celtic'=>'celticfc.com', 'fenerbahce'=>'fenerbahce.org',
+    'besiktas'=>'bjk.com.tr', 'trabzonspor'=>'trabzonspor.org.tr', 'fc-kobenhavn'=>'fck.dk',
+    'brondby'=>'brondby.com', 'silkeborg'=>'silkeborgif.com', 'aarhus-agf'=>'agf.dk',
+    'aab-aalborg'=>'aabsport.dk',
+    'comcast'=>'comcast.com', 'paramount'=>'paramount.com', 'fubotv'=>'fubo.tv',
+    'walt-disney'=>'thewaltdisneycompany.com',
+    'jd-sports'=>'jdsports.co.uk', 'under-armour'=>'underarmour.com', 'on-holding'=>'on.com',
+    'flutter'=>'flutter.com', 'entain'=>'entaingroup.com', 'draftkings'=>'draftkings.com',
+    'super-group'=>'betway.com', 'evoke'=>'888.com', 'electronic-arts'=>'ea.com',
+    'spotify'=>'spotify.com', 'playtech'=>'playtech.com',
+    'live-nation'=>'livenationentertainment.com', 'vivid-seats'=>'vividseats.com',
+    # clubs / capital / media / commercial / tech without a local crest
+    'galatasaray'=>'galatasaray.org', 'lazio'=>'sslazio.it',
+    'netflix'=>'netflix.com', 'canal-plus'=>'canalplus.com', 'warner-bros-discovery'=>'wbd.com',
+    'paramount'=>'paramount.com', 'fubotv'=>'fubo.tv',
+    'adidas'=>'adidas.com', 'nike'=>'nike.com', 'puma'=>'puma.com',
+    'cvc-capital-partners'=>'cvc.com', 'apollo-global'=>'apollo.com', 'ares-management'=>'aresmgmt.com',
+    'genius-sports'=>'geniussports.com', 'sportradar'=>'sportradar.com', 'catapult'=>'catapultsports.com',
+    # betting & gaming + ticketing newcomers
+    'fdj-united'=>'groupefdj.com', 'lottomatica'=>'lottomaticagroup.com', 'betsson'=>'betssongroup.com',
+    'kambi'=>'kambi.com', 'better-collective'=>'bettercollective.com', 'gambling-com'=>'gambling.com',
+    'allwyn'=>'allwyn.com', 'catena-media'=>'catenamedia.com', 'raketech'=>'raketech.com',
+    'codere-online'=>'codere.com', 'rush-street'=>'rushstreetinteractive.com',
+    'basicnet'=>'basicnet.com', 'konami'=>'konami.com',
+    'stubhub'=>'stubhub.com', 'cts-eventim'=>'eventim.de',
+  );
+  # Returns ($src, $is_local). $src is '' when nothing is available.
+  my $logosrc = sub {
+    my($r)=@_;
+    my $p = $xlogo->($r);
+    return ('/'.$p.'?v='.fver($p), 1) if $p;
+    my $d = $logodomain{$r->{slug}//''};
+    return ('https://icons.duckduckgo.com/ip3/'.$d.'.ico', 0) if $d;
+    return ('', 0);
+  };
+  # Self-contained onerror: if a hot-linked crest fails to load, swap it for the
+  # lettered badge in place (no dependency on exchange.js having run yet).
+  my $onerr = q{ onerror="this.onerror=null;var s=document.createElement('span');s.className=this.getAttribute('data-mc');s.style.cssText=this.getAttribute('data-ms');s.textContent=this.getAttribute('data-m');this.parentNode.replaceChild(s,this)"};
+  my $logo_img = sub { # ($r, css_class, size) -> <img> or mono <span>
+    my($r,$cls,$sz)=@_;
+    my($src,$loc)=$logosrc->($r);
+    my $mono = esc($r->{mono}||mono($r->{name}));
+    my $mcls  = $cls eq 'x-logo' ? 'x-mono' : $cls.' x-mono';
+    my $mstyle = $cls eq 'x-logo' ? '' : 'width:'.$sz.'px;height:'.$sz.'px;flex:0 0 '.$sz.'px;font-size:18px';
+    if ($src) {
+      my $remote = $loc ? '' : ' referrerpolicy="no-referrer" loading="lazy" data-m="'.$mono.'" data-mc="'.$mcls.'" data-ms="'.esc_attr($mstyle).'"'.$onerr;
+      return '<img class="'.$cls.'" src="'.$src.'" alt="" width="'.$sz.'" height="'.$sz.'"'.$remote.'>';
+    }
+    my $extra = $mstyle ? ' style="'.$mstyle.'"' : '';
+    return '<span class="'.$mcls.'"'.$extra.'>'.$mono.'</span>';
+  };
+  my $badge = sub { my($r)=@_; return $logo_img->($r,'x-logo',30); };
+  my $namecell = sub { my($r)=@_; my $nm=esc($r->{name});
+    return '<a class="x-co-name" href="/exchange/'.esc_attr($r->{slug}).'">'.$nm.'</a>' if $r->{tradable};
+    return $r->{entitySlug} ? '<a class="x-co-name" href="/entities/'.$r->{entitySlug}.'">'.$nm.'</a>'
+                            : '<span class="x-co-name">'.$nm.'</span>'; };
+  my $subnav = sub { my($act)=@_;
+    my @t = (['Markets','/exchange'], ['Fan Tokens','/exchange/fan-tokens'], ['Compare','/exchange/compare']);
+    return '<div class="x-subnav">'.join('', map { '<a href="'.$_->[1].'"'.($_->[0] eq $act ? ' class="on"' : '').'>'.esc($_->[0]).'</a>' } @t).'</div>'; };
+
+  my @cards = (
+    { scope=>'3',   label=>'FL Clubs Index' },
+    { scope=>'all', label=>'FL Football (listed)' },
+    { scope=>'7',   label=>'Commercial & Kit' },
+    { scope=>'8',   label=>'Football-tech' },
+  );
+  my $cards_html = join('', map {
+    '<div class="x-card" data-scope="'.$_->{scope}.'" data-base="1000"><div class="x-card-label">'.esc($_->{label}).'</div><div class="x-card-val x-num">&mdash;</div><div class="x-card-chg"></div></div>'
+  } @cards);
+
+  # Betting & gaming is football's biggest shirt-sponsor category but isn't one of
+  # the nine layers; it sits inside Commercial (L7) as a visible sub-group so the
+  # cluster reads on its own without bending the taxonomy.
+  my %betting = map { $_ => 1 } qw(flutter entain draftkings super-group evoke playtech
+    fdj-united lottomatica betsson kambi better-collective gambling-com allwyn
+    catena-media raketech codere-online rush-street);
+  my $groups_html = '';
+  for my $L (@{$X->{layers}}) {
+    my $n = $L->{n};
+    my @rows = @{ $bylayer{$n} || [] };
+    my $head_html = '<div class="x-group"><div class="x-group-head"><span class="x-group-n">Layer '.$n.'</span><h2 class="x-group-title">'.esc($L->{name}).'</h2><span class="x-group-sub">'.(scalar @rows).' '.(@rows==1?'name':'names').'</span></div>';
+    if (!@rows) { $groups_html .= $head_html.'<div class="x-note-row">'.esc($L->{note}||'').'</div></div>'; next; }
+    # tradable first, then betting names last (so the sub-group sits together), then A–Z
+    @rows = sort {
+      (($b->{tradable}?1:0) <=> ($a->{tradable}?1:0))
+      || (($betting{$a->{slug}}?1:0) <=> ($betting{$b->{slug}}?1:0))
+      || (lc($a->{name}) cmp lc($b->{name}))
+    } @rows;
+    my $tbody = ''; my $betting_open = 0;
+    for my $r (@rows) {
+      if ($betting{$r->{slug}} && !$betting_open) {
+        $tbody .= '<tr class="x-subhead"><td colspan="6"><span class="x-subhead-txt">Betting &amp; gaming</span><span class="x-subhead-note">Football&rsquo;s dominant shirt-sponsor category</span></td></tr>';
+        $betting_open = 1;
+      }
+      if ($r->{tradable}) {
+        my $sub = esc($r->{exchange}).' &middot; '.esc($r->{region});
+        $tbody .= '<tr class="tradable" data-slug="'.esc_attr($r->{slug}).'" data-px="'.$r->{sample}.'" data-cur="'.esc_attr($r->{currency}).'" data-layer="'.$n.'">'
+          .'<td class="l"><div class="x-co">'.$badge->($r).'<span>'.$namecell->($r).'<span class="x-co-sub">'.$sub.'</span></span></div></td>'
+          .'<td class="l x-tkr">'.esc($r->{ticker}).'</td>'
+          .'<td class="x-num x-px">'.$fmtpx->($r->{currency},$r->{sample}).'</td>'
+          .'<td class="x-num x-chgabs hide-sm"></td>'
+          .'<td><span class="x-chg"></span></td>'
+          .'<td class="hide-sm x-spark-cell"></td></tr>';
+      } else {
+        $tbody .= '<tr class="private">'
+          .'<td class="l"><div class="x-co">'.$badge->($r).'<span>'.$namecell->($r).'<span class="x-co-sub">'.esc($r->{note}||'').'</span></span></div></td>'
+          .'<td class="l x-tkr">&mdash;</td>'
+          .'<td class="x-priv" colspan="2"><span class="x-pill-priv">Private</span></td>'
+          .'<td class="hide-sm"></td></tr>';
+      }
+    }
+    $groups_html .= $head_html.'<table class="x-table"><thead><tr><th class="l">Company</th><th class="l">Ticker</th><th>Price</th><th class="hide-sm">Change</th><th>% Change</th><th class="hide-sm">7d</th></tr></thead><tbody>'.$tbody.'</tbody></table></div>';
+  }
+
+  my $n_listed = scalar(grep { $_->{tradable} } @{$X->{constituents}});
+  my %exchset; $exchset{$_->{exchange}}=1 for grep { $_->{tradable} && $_->{exchange} } @{$X->{constituents}};
+  my $n_exch = scalar(keys %exchset);
+
+  my $xbody =
+    '<section class="x-wrap x-hero">'
+    .'<h1 class="h1">The <span class="serif-em">exchange.</span></h1>'
+    .'<p class="deck hero-sub" style="margin-top:22px">The stock market of football &mdash; every publicly-traded company in the business of the game, grouped by the Ledger&rsquo;s nine layers.</p>'
+    .'<div class="x-status"><span class="x-dot"></span> <span>Delayed end-of-day prices &middot; refreshed daily</span></div>'
+    .'</section>'
+    .'<section class="x-wrap">'.$subnav->('Markets').'</section>'
+    .'<section class="x-wrap"><div class="x-index-hero" data-x-index-hero>'
+    .'<div class="x-ih-side"><div class="x-ih-label">The Football Ledger Index</div><div class="x-ih-sub">Equal-weight &middot; all listed names</div>'
+    .'<div class="x-ih-fig"><span class="x-ih-val x-num">&mdash;</span><span class="x-ih-chg x-num"></span></div>'
+    .'<div class="x-ih-ranges x-ranges" role="tablist">'.join('', map { '<button class="x-range'.($_ eq '1Y'?' active':'').'" data-range="'.$_.'">'.$_.'</button>' } qw(1M 3M 6M YTD 1Y 5Y)).'</div></div>'
+    .'<div class="x-ih-chart x-chart x-chart-sm" id="xIndexChart"><svg class="x-chart-svg" width="100%" height="100%" preserveAspectRatio="none"></svg><div class="x-cross-label"></div></div>'
+    .'</div>'
+    .'<details class="x-ih-method"><summary>How the index is built</summary>'
+    .'<div class="x-ih-method-body"><p>The <strong>Football Ledger Index</strong> tracks all '.$n_listed.' publicly-listed football companies &mdash; across '.$n_exch.' exchanges &mdash; as a single market, so you can see how football&rsquo;s listed economy moves as a whole.</p>'
+    .'<p>It is <strong>equal-weighted</strong>: every company counts the same, so the index reflects the whole group rather than being dominated by the largest names. Each member is rebased to 100 at the start of the window, and the index is the average of those rebased lines, shown on a base of 1,000. Built from delayed end-of-day prices.</p></div></details>'
+    .'</section>'
+    .'<section class="x-wrap" data-x-index>'
+    .'<div class="x-cards">'.$cards_html.'</div>'
+    .'<div class="x-movers" id="xMovers"></div>'
+    .$groups_html
+    .'<p class="x-foot-note">The Exchange tracks publicly-listed companies across football&rsquo;s nine layers, plus major private actors shown for reference. Prices are delayed and for information only &mdash; not investment advice. Private entities link to their Ledger profile.</p>'
+    .'</section>'
+    .'<script defer src="/assets/exchange.js?v='.$EXIXVER.'"></script>';
+
+  utf8::encode($xbody);
+  mkdir "exchange" unless -d "exchange";
+  render_page(out=>"exchange/index.html", active=>"exchange",
+    title=>"The Exchange — football stocks & markets — The Football Ledger",
+    desc=>"Live-tracked share prices for every publicly-traded company in the business of football — clubs, capital, media, kit, football-tech and venues — grouped by the Ledger's nine layers.",
+    canonical=>"/exchange", body=>$xbody);
+
+  # ---- Per-stock detail pages: /exchange/<slug> ----
+  my %layername = map { $_->{n} => $_->{name} } @{$X->{layers}};
+  my $dbadge = sub { my($r)=@_; return $logo_img->($r,'x-d-logo',54); };
+  # metric formatting for the key-metrics panel
+  my $fmtpct  = sub { my($v)=@_; return '&mdash;' unless defined $v; return sprintf('%+.1f%%',$v); };
+  my $pctcls  = sub { my($v)=@_; return '' unless defined $v; return $v>0?' up':($v<0?' down':''); };
+  my $fmtbeta = sub { my($v)=@_; return '&mdash;' unless defined $v; return sprintf('%.2f',$v); };
+  for my $r (@{$X->{constituents}}) {
+    next unless $r->{tradable};
+    my $mx = $metrics{$r->{slug}};
+    my $metricPanel = '';
+    if ($mx) {
+      my @perf = (
+        ['1W',$mx->{ret1w}], ['1M',$mx->{ret1m}], ['3M',$mx->{ret3m}],
+        ['6M',$mx->{ret6m}], ['YTD',$mx->{retYtd}], ['1Y',$mx->{ret1y}],
+      );
+      my $perfhtml = join('', map {
+        '<div class="x-m"><div class="x-m-k">'.$_->[0].'</div><div class="x-m-v x-num'.$pctcls->($_->[1]).'">'.$fmtpct->($_->[1]).'</div></div>'
+      } @perf);
+      my $volv = defined $mx->{volatility}  ? sprintf('%.0f%%',$mx->{volatility})  : '&mdash;';
+      my $ddv  = defined $mx->{maxDrawdown} ? sprintf('%.0f%%',$mx->{maxDrawdown}) : '&mdash;';
+      my $offv = defined $mx->{offHigh}     ? sprintf('%.0f%%',$mx->{offHigh})     : '&mdash;';
+      my $riskhtml =
+        '<div class="x-m"><div class="x-m-k">Beta &middot; Football Index</div><div class="x-m-v x-num">'.$fmtbeta->($mx->{betaIndex}).'</div></div>'
+       .'<div class="x-m"><div class="x-m-k">Beta &middot; S&amp;P 500</div><div class="x-m-v x-num">'.$fmtbeta->($mx->{betaSp}).'</div></div>'
+       .'<div class="x-m"><div class="x-m-k">Volatility (ann.)</div><div class="x-m-v x-num">'.$volv.'</div></div>'
+       .'<div class="x-m"><div class="x-m-k">Max drawdown (5y)</div><div class="x-m-v x-num down">'.$ddv.'</div></div>'
+       .'<div class="x-m"><div class="x-m-k">From 52-wk high</div><div class="x-m-v x-num'.((defined $mx->{offHigh} && $mx->{offHigh}<0)?' down':'').'">'.$offv.'</div></div>';
+      $metricPanel =
+        '<div class="x-metrics">'
+       .'<div class="x-m-group"><div class="x-m-title">Performance</div><div class="x-m-grid x-m-grid-perf">'.$perfhtml.'</div></div>'
+       .'<div class="x-m-group"><div class="x-m-title">Risk &amp; character</div><div class="x-m-grid">'.$riskhtml.'</div>'
+       .'<p class="x-m-note"><strong>Beta</strong> measures how the stock moves against a benchmark (about 5 years of weekly returns): 1.0 moves in line, above 1 amplifies, below 1 is steadier. The <strong>Football Index</strong> beta is its sensitivity to football&rsquo;s own listed market; the <strong>S&amp;P 500</strong> beta to the broad market. Volatility is annualised; drawdown is the worst peak-to-trough fall.</p>'
+       .'</div></div>';
+    }
+    my $lname = $layername{$r->{layer}} || '';
+    my $meta = esc($r->{ticker}).' &middot; '.esc($r->{exchange}).' &middot; '.esc($r->{currency}).' &middot; '.esc($lname);
+    my @st = (
+      ['Previous close','x-st-prev'], ['52-week range','x-st-52'],
+      ['Ticker',undef,esc($r->{ticker})], ['Exchange',undef,esc($r->{exchange})],
+      ['Currency',undef,esc($r->{currency})], ['Layer',undef,'L'.$r->{layer}.' &middot; '.esc($lname)],
+    );
+    my $stats = join('', map {
+      my $v = defined $_->[2] ? $_->[2] : '&mdash;';
+      my $idc = defined $_->[1] ? ' '.$_->[1] : '';
+      '<div class="x-stat"><div class="x-stat-k">'.$_->[0].'</div><div class="x-stat-v'.$idc.'">'.$v.'</div></div>'
+    } @st);
+    my $about = esc($r->{name}).' trades on '.esc($r->{exchange}).' under '.esc($r->{ticker}).'. It sits in the Ledger&rsquo;s '.esc($lname).' layer.';
+    my $entity_btn = $r->{entitySlug} ? '<a class="x-btn" href="/entities/'.$r->{entitySlug}.'">Full Ledger profile &rarr;</a>' : '';
+
+    # "From the Ledger" — related editorial, shown as CONTEXT only (never framed
+    # as the cause of a price move). Match by name mention; fall back to pieces
+    # from the same layer so the panel is useful even without a direct hit.
+    my $ledgerPanel = '';
+    {
+      my $core = lc($r->{name});
+      $core =~ s/\s*\([^)]*\)//g;                       # drop "(ESPN)" etc.
+      $core =~ s/^(a\.?s\.?|s\.?s\.?|s\.?l\.?|a\.?f\.?c\.?|f\.?c\.?)\s+//; # club prefixes
+      $core =~ s/^\s+|\s+$//g;
+      my @hits;
+      if (length($core) >= 3) {
+        @hits = grep { index(lc($_->{title}),$core) >= 0 || index(lc($_->{dek}//''),$core) >= 0 } @live_arts;
+      }
+      my $note = 'Where this name turns up in our coverage &mdash; context, not a verdict on today&rsquo;s price.';
+      if (!@hits) {
+        @hits = grep { ($_->{layer}//'') eq ($r->{layer}//'') } @live_arts;
+        $note = 'Related reading from the '.esc($lname).' layer &mdash; context, not a verdict on today&rsquo;s price.';
+      }
+      if (@hits) {
+        @hits = @hits[0..2] if @hits > 3;
+        my $items = join('', map {
+          my $ar=$_;
+          # @arts titles/types are raw UTF-8 bytes (regex-parsed from content.json);
+          # decode to wide chars so the page-level utf8::encode doesn't double-encode.
+          my $t = $ar->{title}; utf8::decode($t);
+          my $ty = $ar->{type}||'Analysis'; utf8::decode($ty);
+          '<a class="x-ledger-item" href="'.esc($ar->{url}).'">'
+          .'<span class="x-l-cat">'.esc($ty).'</span>'
+          .'<span class="x-l-title">'.esc($t).'</span>'
+          .'<span class="x-l-date">'.(fmtdate($ar->{date})||'In production').'</span></a>'
+        } @hits);
+        $ledgerPanel =
+          '<div class="x-ledger"><div class="x-m-title">From the Ledger</div>'
+         .'<div class="x-ledger-list">'.$items.'</div>'
+         .'<p class="x-ledger-note">'.$note.'</p></div>';
+      }
+    }
+
+    my $db =
+      '<section class="x-wrap" data-x-detail data-slug="'.esc_attr($r->{slug}).'" data-px="'.$r->{sample}.'" data-cur="'.esc_attr($r->{currency}).'" data-ticker="'.esc_attr($r->{ticker}).'" data-layer="'.$r->{layer}.'">'
+      .'<a class="x-back" href="/exchange">&larr; The Exchange</a>'
+      .'<div class="x-d-head">'.$dbadge->($r).'<div><h1 class="x-d-name">'.esc($r->{name}).'</h1><div class="x-d-meta">'.$meta.'</div></div></div>'
+      .'<div class="x-d-quote"><span class="x-d-px x-num">'.$fmtpx->($r->{currency},$r->{sample}).'</span><span class="x-d-chg x-num"></span><span class="x-d-asof">Delayed end-of-day</span></div>'
+      .'<div class="x-ranges" role="tablist">'
+      .join('', map { '<button class="x-range'.($_ eq '1Y'?' active':'').'" data-range="'.$_.'">'.$_.'</button>' } qw(1D 1W 1M 3M 6M 1Y 5Y Max))
+      .'</div>'
+      .'<div class="x-chart" id="xChart"><svg class="x-chart-svg" width="100%" height="100%" preserveAspectRatio="none"></svg><div class="x-cross-label"></div></div>'
+      .'<div class="x-stats">'.$stats.'</div>'
+      .$metricPanel
+      .'<p class="x-about">'.$about.'</p>'
+      .$ledgerPanel
+      .'<div class="x-actions"><a class="x-btn primary" href="/exchange/compare?a='.esc_attr($r->{slug}).'">Compare &#8599;</a>'.$entity_btn.'</div>'
+      .'<p class="x-foot-note">Prices are delayed / end-of-day and shown for information only &mdash; not investment advice or an offer to trade.</p>'
+      .'</section>'
+      .'<script defer src="/assets/exchange.js?v='.$EXIXVER.'"></script>';
+    my $dtitle = esc($r->{name})." (".esc($r->{ticker}).") \x{2014} The Exchange \x{2014} The Football Ledger";
+    my $ddesc  = "Delayed share price, chart and key stats for ".esc($r->{name})." (".esc($r->{ticker})."), ".esc($r->{exchange}).", on The Football Ledger's Exchange.";
+    utf8::encode($db); utf8::encode($dtitle); utf8::encode($ddesc);
+    mkdir "exchange/".$r->{slug} unless -d "exchange/".$r->{slug};
+    render_page(out=>"exchange/".$r->{slug}."/index.html", active=>"exchange",
+      title=>$dtitle, desc=>$ddesc,
+      canonical=>"/exchange/".$r->{slug}, body=>$db);
+  }
+
+  # ---- Compare tool: /exchange/compare ----
+  my @opts = sort { lc($a->{name}) cmp lc($b->{name}) } grep { $_->{tradable} } @{$X->{constituents}};
+  # Searchable universe for the type-ahead: every listed name + the benchmarks.
+  my @uni;
+  # The Football Ledger Index leads the universe so you can benchmark any name against football's own market.
+  push @uni, { slug=>'fl-index', name=>'The Football Ledger Index', ticker=>'FL INDEX', cur=>'', px=>1000, kind=>'index', ex=>'Football Ledger' };
+  for my $r (@opts) { push @uni, { slug=>$r->{slug}, name=>$r->{name}, ticker=>$r->{ticker}, cur=>$r->{currency}, px=>$r->{sample}+0, kind=>'stock', ex=>$r->{exchange} }; }
+  for my $b (@{$X->{benchmarks}}) { push @uni, { slug=>$b->{slug}, name=>$b->{name}, ticker=>$b->{ticker}, cur=>'', px=>$b->{sample}+0, kind=>'index', ex=>'Benchmark index' }; }
+  my $unijson = JSON::PP->new->canonical->encode(\@uni);
+  my @presets = (
+    # A two-name head-to-head leads so the page loads a free comparison by
+    # default and never pops the unlock gate unprompted on first paint.
+    ['Man Utd vs the Index','manchester-united,fl-index'],
+    ['Football vs the market','fl-index,sp-500,ftse-100'],
+    ['Istanbul Three','galatasaray,fenerbahce,besiktas'],
+    ['Lisbon giants','benfica,fc-porto,sporting-cp'],
+    ['Danish league','fc-kobenhavn,brondby,aarhus-agf,aab-aalborg'],
+    ['Betting giants','flutter,entain,draftkings,super-group'],
+    ['Kit wars','adidas,nike,puma'],
+    ['Clubs vs S&P 500','manchester-united,juventus,borussia-dortmund,sp-500'],
+  );
+  my $presets_html = join('', map { '<button class="x-preset" data-preset="'.$_->[1].'">'.esc($_->[0]).'</button>' } @presets);
+  my $cbody =
+    '<section class="x-wrap x-hero" style="padding-bottom:0">'
+    .'<a class="x-back" href="/exchange" style="margin-top:0">&larr; The Exchange</a>'
+    .'<h1 class="x-title" style="font-size:clamp(28px,3.6vw,40px)">Build a comparison</h1>'
+    .'<p class="x-dek">Search and add any names you like &mdash; clubs, kit makers, broadcasters, betting houses, a benchmark index or the Football Ledger Index itself &mdash; and overlay them, rebased to 100 at the start of the range. Add up to six.</p>'
+    .'</section>'
+    .'<section class="x-wrap">'.$subnav->('Compare').'</section>'
+    .'<section class="x-wrap" data-x-compare>'
+    .'<div class="x-cmp-searchbar"><input type="text" class="x-cmp-search" id="xCmpSearch" placeholder="Search any club, company or index to add&hellip;" autocomplete="off" aria-label="Search to add a company or index"><div class="x-cmp-results" id="xCmpResults" role="listbox"></div></div>'
+    .'<div class="x-cmp-presets-row"><span class="x-cmp-presets-lab">Or start from a quick compare</span><div class="x-cmp-presets">'.$presets_html.'</div></div>'
+    .'<div class="x-ranges" role="tablist">'.join('', map { '<button class="x-range'.($_ eq '1Y'?' active':'').'" data-range="'.$_.'">'.$_.'</button>' } qw(1W 1M 3M 6M 1Y 5Y Max)).'</div>'
+    .'<div class="x-chart" id="xCmpChart"><svg class="x-chart-svg" width="100%" height="100%" preserveAspectRatio="none"></svg><div class="x-cross-label"></div></div>'
+    .'<div class="x-cmp-legend" id="xCmpLegend"></div>'
+    .'<p class="x-foot-note">Rebased to 100 at the start of the shared window, from delayed end-of-day prices &mdash; for information only, not investment advice.</p>'
+    .'<script type="application/json" id="xCmpUniverse">'.$unijson.'</script>'
+    .'</section>'
+    # Soft email-gate. Two names are free for everyone; adding a third opens this.
+    # Reuses /api/subscribe (double opt-in + honeypot + dedupe). Unlock is
+    # remembered in localStorage so a returning visitor is never asked twice on
+    # the same device. Enhancement only: if the script fails, nothing shows.
+    .'<div class="x-gate-back" id="xGate"><div class="x-gate" role="dialog" aria-modal="true" aria-labelledby="xGateH">'
+      .'<button type="button" class="x-gate-x" id="xGateX" aria-label="Close">&times;</button>'
+      .'<p class="x-gate-eyebrow">The Exchange</p>'
+      .'<h2 class="x-gate-h" id="xGateH">See the whole field</h2>'
+      .'<p class="x-gate-p">Two names are on the house. Add your email to overlay up to six at once &mdash; and get <em>The Record</em>, our Monday brief on the business of football. One email, no password, and we won&rsquo;t ask again on this device.</p>'
+      .'<form class="x-gate-form" id="xGateForm" novalidate>'
+        .'<input type="text" class="x-gate-hp" id="xGateHp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">'
+        .'<input type="email" class="x-gate-input" id="xGateEmail" placeholder="you@example.com" autocomplete="email" required aria-label="Your email">'
+        .'<button type="submit" class="x-gate-btn" id="xGateBtn">Unlock the full compare</button>'
+      .'</form>'
+      .'<p class="x-gate-msg" id="xGateMsg" role="status" aria-live="polite"></p>'
+      .'<p class="x-gate-note">Double opt-in: we send one note to confirm it&rsquo;s really you. No spam, unsubscribe any time.</p>'
+    .'</div></div>'
+    .'<script defer src="/assets/exchange.js?v='.$EXIXVER.'"></script>';
+  utf8::encode($cbody);
+  mkdir "exchange/compare" unless -d "exchange/compare";
+  render_page(out=>"exchange/compare/index.html", active=>"exchange",
+    title=>"Compare — The Exchange — The Football Ledger",
+    desc=>"Overlay and compare the share-price performance of football's publicly-traded companies, rebased to a common start.",
+    canonical=>"/exchange/compare", body=>$cbody);
+
+  # ---- Fan Tokens: /exchange/fan-tokens (LIVE via CoinGecko, client-side) ----
+  # Curated football-only CoinGecko ids (clubs + national teams + the Chiliz
+  # platform token). Live and free — CoinGecko's public API is display-licensed
+  # with attribution, so this section is genuinely live without a paid feed.
+  my @ftids = qw(
+    chiliz fc-barcelona-fan-token paris-saint-germain-fan-token juventus-fan-token
+    manchester-city-fan-token ac-milan-fan-token inter-milan-fan-token arsenal-fan-token
+    atletico-madrid as-roma-fan-token lazio-fan-token napoli-fan-token tottenham-hotspur-fc-fan-token
+    aston-villa-fan-token everton-fan-token sevilla-fan-token valencia-cf-fan-token
+    as-monaco-fan-token olympique-de-marseille-fan-token sl-benfica-fan-token fc-porto
+    galatasaray-fan-token fenerbahce-token trabzonspor-fan-token samsunspor-fan-token
+    alanyaspor-fan-token goztepe-s-k-fan-token istanbul-basaksehir-fan-token
+    flamengo-fan-token s-c-corinthians-fan-token palmeiras-fan-token sao-paulo-fc-fan-token
+    vasco-da-gama-fan-token fluminense-fc-fan-token sc-internacional-fan-token
+    clube-atletico-mineiro-fan-token esporte-clube-bahia-fan-token tigres-fan-token
+    legia-warsaw-fan-token young-boys-fan-token sint-truidense-voetbalvereniging-fan-token
+    argentine-football-association-fan-token portugal-national-team-fan-token
+    spain-national-fan-token italian-national-football-team-fan-token belgium-fan-token
+    scotland-fan-token croatian-ff-fan-token persija-fan-token luka-modric
+  );
+  my $ftids_json = JSON::PP->new->canonical->encode(\@ftids);
+  my $ftbody =
+    '<section class="x-wrap x-hero" style="padding-bottom:0">'
+    .'<a class="x-back" href="/exchange" style="margin-top:0">&larr; The Exchange</a>'
+    .'<div class="x-eyebrow">The Exchange &middot; Fan Tokens</div>'
+    .'<h1 class="x-title">Football&rsquo;s <em>fan tokens.</em></h1>'
+    .'<p class="x-dek">Socios &amp; Chiliz fan tokens let clubs sell supporters a vote in minor decisions &mdash; and a tradable stake in the club&rsquo;s fan economy. This is that on-chain market, and unlike the equities above, it is <strong>live</strong>.</p>'
+    .'</section>'
+    .'<section class="x-wrap">'.$subnav->('Fan Tokens').'</section>'
+    .'<section class="x-wrap" data-x-fantokens>'
+    .'<div class="x-ft-status" id="xFtStatus">Loading live fan-token prices&hellip;</div>'
+    .'<div class="x-ftc" id="xFtCompare" hidden>'
+      .'<div class="x-ftc-head">'
+        .'<span class="x-ftc-title">Comparing <span class="x-ftc-hint">&mdash; rebased to 100, up to five</span></span>'
+        .'<div class="x-ftc-ranges x-ranges">'.join('', map { '<button class="x-range'.($_->[1] eq '1Y'?' active':'').'" data-days="'.$_->[0].'">'.$_->[1].'</button>' } (['30','1M'],['90','3M'],['365','1Y'])).'</div>'
+        .'<button class="x-ftc-clear" id="xFtcClear" type="button">Clear</button>'
+      .'</div>'
+      .'<div class="x-ft-chart x-chart x-chart-sm" id="xFtcChart"><svg class="x-chart-svg" width="100%" height="100%" preserveAspectRatio="none"></svg><div class="x-cross-label"></div></div>'
+      .'<div class="x-ftc-legend" id="xFtcLegend"></div>'
+    .'</div>'
+    .'<p class="x-ft-hint" id="xFtHint" hidden>Tap a token for its price history &mdash; or tick the boxes to compare tokens head-to-head.</p>'
+    .'<table class="x-table" id="xFtTable" hidden><thead><tr><th class="l">Token</th><th>Price</th><th>24h</th><th class="hide-sm">Market cap</th></tr></thead><tbody></tbody></table>'
+    .'<p class="x-foot-note">Fan tokens are volatile crypto assets &mdash; a supporter-engagement product, not equity or ownership in the club. For information only, not investment advice. Live prices and logos by CoinGecko.</p>'
+    .'<script type="application/json" id="xFtIds">'.$ftids_json.'</script>'
+    .'</section>'
+    .'<script defer src="/assets/exchange.js?v='.$EXIXVER.'"></script>';
+  utf8::encode($ftbody);
+  mkdir "exchange/fan-tokens" unless -d "exchange/fan-tokens";
+  render_page(out=>"exchange/fan-tokens/index.html", active=>"exchange",
+    title=>"Fan Tokens — The Exchange — The Football Ledger",
+    desc=>"Live prices for football's Socios/Chiliz fan tokens — clubs and national teams — on The Football Ledger's Exchange.",
+    canonical=>"/exchange/fan-tokens", body=>$ftbody);
+}
 
 # ============================================================
 #  BRIEFING (landing + issues), SEARCH, 404

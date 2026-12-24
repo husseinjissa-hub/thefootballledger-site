@@ -1233,13 +1233,15 @@ render_page(out=>"join.html", active=>"join",
   # Quick "today's move" pulse by group. The clubs cut now lives as a real tracked
   # index on the hero toggle, so it's dropped here to avoid two "FL Clubs" readings.
   my @cards = (
-    { scope=>'all', label=>'All listed' },
+    { scope=>'all', label=>'All listed', idx=>'fl-index' },
+    { scope=>'3',   label=>'Clubs', idx=>'fl-clubs-index' },
     { scope=>'7',   label=>'Commercial & Kit' },
     { scope=>'6',   label=>'Media & Broadcast' },
     { scope=>'8',   label=>'Football-tech' },
+    { scope=>'9',   label=>'Ticketing & Venues' },
   );
   my $cards_html = join('', map {
-    '<div class="x-card" data-scope="'.$_->{scope}.'" data-base="1000"><div class="x-card-label">'.esc($_->{label}).'</div><div class="x-card-val x-num">&mdash;</div><div class="x-card-chg"></div></div>'
+    '<div class="x-card" data-scope="'.$_->{scope}.'"'.($_->{idx} ? ' data-index="'.$_->{idx}.'"' : '').'><div class="x-card-label">'.esc($_->{label}).'</div><div class="x-card-val x-num">&mdash;</div><div class="x-card-chg"></div></div>'
   } @cards);
 
   # Betting & gaming is football's biggest shirt-sponsor category but isn't one of

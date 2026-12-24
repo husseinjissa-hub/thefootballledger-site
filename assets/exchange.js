@@ -169,7 +169,9 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
   function fmtDate(ms, rangeKey) {
     var d = new Date(ms);
     var mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
-    if (rangeKey === '1D') return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    // 1D on real end-of-day data lands on UTC-midnight stamps — show the date, not a clock time.
+    // Synthetic intraday points (no history) fall on other times, so keep HH:MM for them.
+    if (rangeKey === '1D') return (d.getUTCHours() === 0 && d.getUTCMinutes() === 0) ? (d.getUTCDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]) : (('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2));
     if (rangeKey === '5Y' || rangeKey === 'Max') return mon + ' ’' + String(d.getFullYear()).slice(2);
     return d.getDate() + ' ' + mon;
   }
@@ -264,10 +266,13 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
       t.textContent = rebase ? gv.toFixed(0) : (gv >= 100 ? gv.toFixed(0) : gv.toFixed(2));
       svg.appendChild(t);
     }
-    // date axis (3 labels)
+    // date axis (up to 3 labels; dedupe when a short range has few points, e.g. 1D = 2 pts)
+    var lastIdx = -1;
     for (var dI = 0; dI <= 2; dI++) {
       var idx = Math.round(dI / 2 * (N - 1));
-      var dt = el('text', { class: 'axlab', x: X(idx), y: H - 6, 'text-anchor': dI === 0 ? 'start' : dI === 2 ? 'end' : 'middle' });
+      if (idx === lastIdx) continue; lastIdx = idx;
+      var anc = idx === 0 ? 'start' : idx === N - 1 ? 'end' : 'middle';
+      var dt = el('text', { class: 'axlab', x: X(idx), y: H - 6, 'text-anchor': anc });
       dt.textContent = fmtDate(data[0].points[idx].t, this.rangeKey);
       svg.appendChild(dt);
     }

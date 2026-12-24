@@ -1307,7 +1307,7 @@ render_page(out=>"join.html", active=>"join",
     .'<div class="x-ih-label">The Football Ledger Index</div><div class="x-ih-sub">Equal-weight &middot; all listed names</div>'
     .'<div class="x-ih-fig"><span class="x-ih-val x-num">&mdash;</span><span class="x-ih-chg x-num"></span></div>'
     .'<div class="x-ih-note">A football stock-market index, like the S&amp;P 500 &middot; a level (base 1,000), not a price</div>'
-    .'<div class="x-ih-ranges x-ranges" role="tablist">'.join('', map { '<button class="x-range'.($_ eq '1Y'?' active':'').'" data-range="'.$_.'">'.$_.'</button>' } qw(1M 3M 6M YTD 1Y 5Y)).'</div></div>'
+    .'<div class="x-ih-ranges x-ranges" role="tablist">'.join('', map { '<button class="x-range'.($_ eq '1Y'?' active':'').'" data-range="'.$_.'">'.$_.'</button>' } qw(1D 1W 1M 3M 6M YTD 1Y 5Y)).'</div></div>'
     .'<div class="x-ih-chart x-chart x-chart-sm" id="xIndexChart"><svg class="x-chart-svg" width="100%" height="100%" preserveAspectRatio="none"></svg><div class="x-cross-label"></div></div>'
     .'</div>'
     .'<details class="x-ih-method"><summary>How the index is built</summary>'

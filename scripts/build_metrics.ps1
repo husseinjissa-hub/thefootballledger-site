@@ -118,6 +118,73 @@ foreach($seg in $segments){
   Write-Host ("SEGMENT {0,-22} members={1,2} d={2} w={3}  latest weekly level={4}" -f $seg.slug,$segSlugs.Count,$segD.Count,$segW.Count, $segW[$segW.Count-1].c)
 }
 
+# ---- Attribution: decompose each index's window move into its biggest +/- drivers,
+# so the Compare "why" box can explain it straight from data (no guessing). fl-index
+# -> by segment (layer); each segment/clubs index -> by constituent company. Computed
+# per standard Compare window (matches the range buttons). An equal-weight simple-
+# average attribution: contribution_i = weight_i x return_i; we present ranked drivers
+# and their own returns, not an exact reconstruction of the chained index level.
+$layerName = @{ 3='Clubs'; 4='Capital'; 6='Media & Broadcasting'; 7='Commercial & Kit'; 8='Football-Tech'; 9='Ticketing & Venues' }
+$nameBySlug = @{}; foreach($r in $j.constituents){ $nameBySlug[$r.slug] = $r.name }
+$byLayer = @{}
+foreach($r in $j.constituents){ if($r.tradable){ $L=[int]$r.layer; if(-not $byLayer.ContainsKey($L)){ $byLayer[$L]=@() }; $byLayer[$L]+=$r.slug } }
+$winDefs = @(
+  @{k='1W'; mode='day';  bars=5},
+  @{k='1M'; mode='day';  bars=21},
+  @{k='3M'; mode='day';  bars=63},
+  @{k='6M'; mode='day';  bars=126},
+  @{k='1Y'; mode='day';  bars=-1},
+  @{k='5Y'; mode='week'; bars=260},
+  @{k='Max';mode='week'; bars=-1}
+)
+# Return over a window: end close vs the close `bars` points back (bars<0 = whole series).
+function WinRet($series,[int]$bars){
+  if(-not $series -or $series.Count -lt 2){ return $null }
+  $s=@($series|Sort-Object t); $end=$s[$s.Count-1].c
+  $i= if($bars -ge 0){ $s.Count-1-$bars } else { 0 }
+  if($i -lt 0){ $i=0 }
+  $start=$s[$i].c
+  if(-not $start -or $start -le 0){ return $null }
+  return (($end/$start)-1)
+}
+$attrib = [ordered]@{}
+# fl-index -> by segment (every tradable layer, grouped)
+$flSeg = [ordered]@{ by='segment' }
+foreach($wd in $winDefs){
+  $map = if($wd.mode -eq 'day'){ $daily } else { $weekly }
+  $layerRets=@{}; $Ntot=0
+  foreach($L in $byLayer.Keys){
+    if(-not $layerName.ContainsKey($L)){ continue }
+    $rs=@(); foreach($sl in $byLayer[$L]){ $rr=WinRet $map[$sl] $wd.bars; if($null -ne $rr){ $rs+=$rr } }
+    if($rs.Count -gt 0){ $layerRets[$L]=$rs; $Ntot+=$rs.Count }
+  }
+  $items=New-Object System.Collections.Generic.List[object]
+  if($Ntot -gt 0){ foreach($L in $layerRets.Keys){
+    $n=$layerRets[$L].Count; $avg=(($layerRets[$L]|Measure-Object -Average).Average); $contrib=($n/$Ntot)*$avg
+    $items.Add([pscustomobject]@{ n=$layerName[$L]; r=[Math]::Round($avg*100,1); c=[Math]::Round($contrib*100,2) }) } }
+  $flSeg[$wd.k] = @($items | Sort-Object -Property c -Descending)
+}
+$attrib['fl-index']=$flSeg
+# each segment/clubs index -> by constituent company
+$segIndexLayers = [ordered]@{ 'fl-clubs-index'=3; 'fl-commercial-index'=7; 'fl-media-index'=6; 'fl-ftech-index'=8; 'fl-venues-index'=9 }
+foreach($isl in $segIndexLayers.Keys){
+  $L=$segIndexLayers[$isl]; $members=$byLayer[$L]; if(-not $members){ continue }
+  $o=[ordered]@{ by='company' }
+  foreach($wd in $winDefs){
+    $map = if($wd.mode -eq 'day'){ $daily } else { $weekly }
+    $rets=@{}; foreach($sl in $members){ $rr=WinRet $map[$sl] $wd.bars; if($null -ne $rr){ $rets[$sl]=$rr } }
+    $n=$rets.Count; $items=New-Object System.Collections.Generic.List[object]
+    if($n -gt 0){ foreach($sl in $rets.Keys){
+      $nm = if($nameBySlug[$sl]){ $nameBySlug[$sl] } else { $sl }
+      $items.Add([pscustomobject]@{ n=$nm; r=[Math]::Round($rets[$sl]*100,1); c=[Math]::Round(((1.0/$n)*$rets[$sl])*100,2) }) } }
+    $o[$wd.k]=@($items | Sort-Object -Property c -Descending)
+  }
+  $attrib[$isl]=$o
+}
+$attribDoc=[pscustomobject]@{ generated=(Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); windows=@($winDefs|ForEach-Object{$_.k}); idx=$attrib }
+[System.IO.File]::WriteAllText((Join-Path $site 'data\attribution.json'), ($attribDoc|ConvertTo-Json -Depth 8 -Compress), (New-Object System.Text.UTF8Encoding($false)))
+Write-Host ("WROTE attribution.json (indices={0})" -f $attrib.Keys.Count)
+
 # weekly return series on calendar-week grid, as key-ordered
 function WeeklyRetByKey($series){
   $b=Bucket $series 'week'; $keys=@($b.Keys)

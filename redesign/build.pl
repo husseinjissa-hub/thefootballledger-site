@@ -1289,6 +1289,7 @@ render_page(out=>"join.html", active=>"join",
   my $n_listed = scalar(grep { $_->{tradable} } @{$X->{constituents}});
   my %exchset; $exchset{$_->{exchange}}=1 for grep { $_->{tradable} && $_->{exchange} } @{$X->{constituents}};
   my $n_exch = scalar(keys %exchset);
+  my $n_clubs = scalar(grep { $_->{tradable} && ($_->{layer}//0)==3 } @{$X->{constituents}});
 
   my $xbody =
     '<section class="x-wrap x-hero">'
@@ -1312,7 +1313,8 @@ render_page(out=>"join.html", active=>"join",
     .'<details class="x-ih-method"><summary>How the index is built</summary>'
     .'<div class="x-ih-method-body"><p>The <strong>Football Ledger Index</strong> tracks all '.$n_listed.' publicly-listed football companies &mdash; across '.$n_exch.' exchanges &mdash; as a single market, so you can see how football&rsquo;s listed economy moves as a whole.</p>'
     .'<p>It is a <strong>market index, not a price</strong>. Like the S&amp;P 500 or the FTSE 100, the number is a level rather than dollars: it starts at <strong>1,000</strong> on its base date and moves with the group from there &mdash; a reading of 1,030 means the group is up 3% since the base, 950 means down 5%. Each company&rsquo;s own currency never enters it; only how far its shares have moved.</p>'
-    .'<p>It is <strong>equal-weighted</strong>: every company counts the same, so the index reflects the whole group rather than being dominated by the largest names. The big figure is the current level; the percentage beside it is the move over the range you choose. Built from delayed end-of-day prices.</p></div></details>'
+    .'<p>It is <strong>equal-weighted</strong>: every company counts the same, so the index reflects the whole group rather than being dominated by the largest names. The big figure is the current level; the percentage beside it is the move over the range you choose. Built from delayed end-of-day prices.</p>'
+    .'<p>The <strong>FL Clubs Index</strong> (the &ldquo;Clubs&rdquo; toggle) is the same index, built the same way, but narrowed to the '.$n_clubs.' publicly-listed <strong>clubs</strong> only &mdash; no kit makers, broadcasters, betting houses or tech. It shares the same <strong>1,000</strong> base, so you can read the two side by side: how the clubs themselves have moved versus the whole business of football. One note &mdash; several listed clubs trade in their own currency (the Turkish clubs especially), and because the index follows each share in its own currency, local inflation can lift that line without the club being worth more in hard-currency terms.</p></div></details>'
     .'</section>'
     .'<section class="x-wrap" data-x-index>'
     .'<div class="x-cards-head">Today&rsquo;s move &middot; by segment</div>'

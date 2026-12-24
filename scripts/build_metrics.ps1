@@ -63,8 +63,23 @@ function BuildIndex($seriesMap,[string]$mode,$slugs){
     $out.Add([pscustomobject]@{ k=$k; c=[Math]::Round($level*10,4) }) }
   return $out
 }
+# Anchor the daily series onto the weekly series' scale so the index has ONE base and
+# ONE current level across every range (daily drives <=1Y views, weekly drives 5Y/Max).
+# Without this each series was independently based at 1,000 over its own window, so the
+# hero showed a different "latest" level on 1Y (~835) vs 5Y (~1030). Scale daily so its
+# last value equals the weekly last value; % moves inside the daily window are ratios,
+# so they are unchanged.
+function AnchorDaily($d,$w){
+  if(-not $d -or $d.Count -lt 1 -or -not $w -or $w.Count -lt 1){ return $d }
+  $dl=$d[$d.Count-1].c; $wl=$w[$w.Count-1].c
+  if($dl -le 0){ return $d }
+  $f=$wl/$dl
+  $o=New-Object System.Collections.Generic.List[object]
+  foreach($row in $d){ $o.Add([pscustomobject]@{ k=$row.k; c=[Math]::Round($row.c*$f,4) }) }
+  return $o
+}
 $idxW = BuildIndex $weekly 'week'
-$idxD = BuildIndex $daily  'day'
+$idxD = AnchorDaily (BuildIndex $daily 'day') $idxW
 # write index history (reuse last ts of each key via key->date midday epoch)
 function KeyToEpoch($k){ return [int64]([DateTimeOffset]::new([datetime]::ParseExact($k,'yyyy-MM-dd',$null),[TimeSpan]::Zero)).ToUnixTimeSeconds() }
 $idxHist=[pscustomobject]@{ slug='fl-index'; ticker='FLX'; currency='';
@@ -77,7 +92,7 @@ Write-Host ("INDEX d={0} w={1}  latest weekly level={2}" -f $idxD.Count,$idxW.Co
 # and toggleable on the index hero. ----
 $clubSlugs = @(); foreach($r in $j.constituents){ if($r.tradable -and $r.layer -eq 3){ $clubSlugs += $r.slug } }
 $clubW = BuildIndex $weekly 'week' $clubSlugs
-$clubD = BuildIndex $daily  'day'  $clubSlugs
+$clubD = AnchorDaily (BuildIndex $daily 'day' $clubSlugs) $clubW
 $clubHist=[pscustomobject]@{ slug='fl-clubs-index'; ticker='FLC'; currency='';
   d=@($clubD|ForEach-Object{ ,@((KeyToEpoch $_.k),$_.c) }); w=@($clubW|ForEach-Object{ ,@((KeyToEpoch $_.k),$_.c) }) }
 [System.IO.File]::WriteAllText((Join-Path $histDir 'fl-clubs-index.json'), ($clubHist|ConvertTo-Json -Depth 6 -Compress), (New-Object System.Text.UTF8Encoding($false)))

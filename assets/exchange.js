@@ -327,16 +327,24 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
   (function () {
     var host = document.querySelector('[data-x-index-hero]'); if (!host) return;
     var trs = document.querySelectorAll('[data-x-index] tr.tradable'); if (!trs.length) return;
-    var members = Array.prototype.map.call(trs, function (tr) { return { slug: tr.getAttribute('data-slug'), px: parseFloat(tr.getAttribute('data-px')) }; });
+    var members = Array.prototype.map.call(trs, function (tr) { return { slug: tr.getAttribute('data-slug'), px: parseFloat(tr.getAttribute('data-px')), layer: tr.getAttribute('data-layer') }; });
+    var idxSlug = 'fl-index';
+    // Members behind the currently-selected index (all listed, or clubs-only).
+    function memberSet() {
+      if (idxSlug === 'fl-clubs-index') { var c = members.filter(function (m) { return m.layer === '3'; }); if (c.length) return c; }
+      return members;
+    }
     function indexSeries(rangeKey) {
-      var per = members.map(function (m) { var s = series(m.slug, m.px, rangeKey), b = s[0].v; return s.map(function (p) { return p.v / b * 100; }); });
-      var t0 = series(members[0].slug, members[0].px, rangeKey), N = per[0].length, out = [];
+      var mem = memberSet();
+      var per = mem.map(function (m) { var s = series(m.slug, m.px, rangeKey), b = s[0].v; return s.map(function (p) { return p.v / b * 100; }); });
+      var t0 = series(mem[0].slug, mem[0].px, rangeKey), N = per[0].length, out = [];
       for (var i = 0; i < N; i++) { var sum = 0; for (var k = 0; k < per.length; k++) sum += per[k][i]; out.push({ t: t0[i].t, v: sum / per.length * 10 }); }
       return out;
     }
     var color = document.documentElement.getAttribute('data-theme') === 'dark' ? '#84B090' : '#0C3028';
     var chart = new Chart(document.getElementById('xIndexChart'), {});
     var val = host.querySelector('.x-ih-val'), chg = host.querySelector('.x-ih-chg');
+    var labelEl = host.querySelector('.x-ih-label'), subEl = host.querySelector('.x-ih-sub');
     var idxDoc = null;
     function pointsFor(rk) { if (idxDoc) { var rp = histPoints(idxDoc, rk); if (rp) return rp; } return indexSeries(rk); }
     function render(rk) {
@@ -349,7 +357,23 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     function curRK() { var on = host.querySelector('.x-range.active'); return on ? on.getAttribute('data-range') : '1Y'; }
     wireRanges(host, render);
     render('1Y'); // instant synthetic baseline; replaced by real data below
-    loadHist('fl-index').then(function (doc) { idxDoc = doc; render(curRK()); });
+    loadHist(idxSlug).then(function (doc) { idxDoc = doc; render(curRK()); });
+
+    // Toggle the hero between the all-listed index and the clubs-only index.
+    var tabs = host.querySelectorAll('.x-ih-tab');
+    Array.prototype.forEach.call(tabs, function (tab) {
+      tab.addEventListener('click', function () {
+        if (tab.classList.contains('active')) return;
+        Array.prototype.forEach.call(tabs, function (t) { t.classList.remove('active'); });
+        tab.classList.add('active');
+        idxSlug = tab.getAttribute('data-index');
+        if (labelEl) labelEl.innerHTML = tab.getAttribute('data-label');
+        if (subEl) subEl.innerHTML = tab.getAttribute('data-sub');
+        idxDoc = null;
+        render(curRK()); // layer-filtered synthetic baseline while the real series loads
+        loadHist(idxSlug).then(function (doc) { idxDoc = doc; render(curRK()); });
+      });
+    });
   })();
 
   // ---------------- Detail page ----------------
@@ -382,17 +406,18 @@ window.__xQuotes = fetch('/api/quotes', { headers: { accept: 'application/json' 
     // Real price history: redraw the chart from actual closes and set a real
     // 52-week range from the daily series.
     loadHist(slug).then(function (doc) {
-      if (!doc) return;
-      histDoc = doc;
-      // A listing with only a single close has no real series — hide the chart
-      // and range buttons rather than drawing an indicative (synthetic) curve.
-      var enough = (doc.d && doc.d.length >= 2) || (doc.w && doc.w.length >= 2);
+      // No history file at all (404), or only a single close, means there is no
+      // real series — hide the chart and range buttons rather than drawing an
+      // indicative (synthetic) curve. (A name whose feed history is unreliable is
+      // served with no history file, so it lands here and shows price-only.)
+      var enough = doc && ((doc.d && doc.d.length >= 2) || (doc.w && doc.w.length >= 2));
       if (!enough) {
         var cEl = document.getElementById('xChart'); if (cEl) cEl.style.display = 'none';
         var rEl = root.querySelector('.x-ranges'); if (rEl) rEl.style.display = 'none';
         setStat('x-st-52', '—');
         return;
       }
+      histDoc = doc;
       if (doc.d && doc.d.length) {
         var lo2 = Infinity, hi2 = -Infinity, cut = doc.d[doc.d.length - 1][0] - 365 * 86400;
         doc.d.forEach(function (p) { if (p[0] >= cut) { if (p[1] < lo2) lo2 = p[1]; if (p[1] > hi2) hi2 = p[1]; } });

@@ -1,5 +1,5 @@
 {
-    "updated":  "2026-12-23T16:00:02Z",
+    "updated":  "2026-12-24T14:47:24Z",
     "metrics":  [
                     {
                         "slug":  "manchester-united",
@@ -15,7 +15,7 @@
                         "maxDrawdown":  -18.6,
                         "volatility":  35,
                         "betaSp":  0.69,
-                        "betaIndex":  0.86
+                        "betaIndex":  0.88
                     },
                     {
                         "slug":  "juventus",
@@ -31,7 +31,7 @@
                         "maxDrawdown":  -63,
                         "volatility":  46.7,
                         "betaSp":  0.79,
-                        "betaIndex":  0.86
+                        "betaIndex":  0.88
                     },
                     {
                         "slug":  "lazio",
@@ -47,7 +47,7 @@
                         "maxDrawdown":  -21.8,
                         "volatility":  37.1,
                         "betaSp":  0.2,
-                        "betaIndex":  0.37
+                        "betaIndex":  0.36
                     },
                     {
                         "slug":  "borussia-dortmund",
@@ -63,7 +63,7 @@
                         "maxDrawdown":  -12,
                         "volatility":  23.3,
                         "betaSp":  0.59,
-                        "betaIndex":  0.84
+                        "betaIndex":  0.85
                     },
                     {
                         "slug":  "ajax",
@@ -79,7 +79,7 @@
                         "maxDrawdown":  -20.9,
                         "volatility":  11.7,
                         "betaSp":  0.06,
-                        "betaIndex":  0.06
+                        "betaIndex":  0.07
                     },
                     {
                         "slug":  "benfica",
@@ -111,7 +111,7 @@
                         "maxDrawdown":  -10.8,
                         "volatility":  20.8,
                         "betaSp":  0.1,
-                        "betaIndex":  0.12
+                        "betaIndex":  0.1
                     },
                     {
                         "slug":  "fc-porto",
@@ -127,7 +127,7 @@
                         "maxDrawdown":  -35.6,
                         "volatility":  56.1,
                         "betaSp":  0.18,
-                        "betaIndex":  0.15
+                        "betaIndex":  0.16
                     },
                     {
                         "slug":  "celtic",
@@ -159,7 +159,7 @@
                         "maxDrawdown":  -52.6,
                         "volatility":  40.3,
                         "betaSp":  0.16,
-                        "betaIndex":  0.88
+                        "betaIndex":  0.91
                     },
                     {
                         "slug":  "fenerbahce",
@@ -175,7 +175,7 @@
                         "maxDrawdown":  -82.4,
                         "volatility":  88.6,
                         "betaSp":  0.05,
-                        "betaIndex":  0.42
+                        "betaIndex":  0.44
                     },
                     {
                         "slug":  "besiktas",
@@ -191,7 +191,7 @@
                         "maxDrawdown":  -68.7,
                         "volatility":  73.3,
                         "betaSp":  -0.34,
-                        "betaIndex":  0.6
+                        "betaIndex":  0.62
                     },
                     {
                         "slug":  "trabzonspor",
@@ -223,7 +223,7 @@
                         "maxDrawdown":  -18,
                         "volatility":  30.2,
                         "betaSp":  0.2,
-                        "betaIndex":  0.29
+                        "betaIndex":  0.27
                     },
                     {
                         "slug":  "brondby",
@@ -255,7 +255,7 @@
                         "maxDrawdown":  -34.5,
                         "volatility":  27.8,
                         "betaSp":  -0.04,
-                        "betaIndex":  0.12
+                        "betaIndex":  0.11
                     },
                     {
                         "slug":  "cvc-capital-partners",
@@ -271,7 +271,7 @@
                         "maxDrawdown":  -30.1,
                         "volatility":  37.2,
                         "betaSp":  1.31,
-                        "betaIndex":  1.6
+                        "betaIndex":  1.64
                     },
                     {
                         "slug":  "apollo-global",
@@ -287,7 +287,7 @@
                         "maxDrawdown":  -34.3,
                         "volatility":  41.4,
                         "betaSp":  1.48,
-                        "betaIndex":  1.4
+                        "betaIndex":  1.38
                     },
                     {
                         "slug":  "ares-management",
@@ -319,7 +319,7 @@
                         "maxDrawdown":  -47.4,
                         "volatility":  36.5,
                         "betaSp":  1.34,
-                        "betaIndex":  1.29
+                        "betaIndex":  1.3
                     },
                     {
                         "slug":  "comcast",
@@ -335,23 +335,7 @@
                         "maxDrawdown":  -36.4,
                         "volatility":  27.5,
                         "betaSp":  0.57,
-                        "betaIndex":  0.69
-                    },
-                    {
-                        "slug":  "paramount",
-                        "ret1w":  39.23,
-                        "ret1m":  -15.71,
-                        "ret3m":  -99.73,
-                        "ret6m":  -99.92,
-                        "ret1y":  -99.99,
-                        "retYtd":  -99.99,
-                        "high52":  36000,
-                        "low52":  1.6,
-                        "offHigh":  -100,
-                        "maxDrawdown":  -100,
-                        "volatility":  136.1,
-                        "betaSp":  0.64,
-                        "betaIndex":  1.09
+                        "betaIndex":  0.72
                     },
                     {
                         "slug":  "canal-plus",
@@ -367,7 +351,7 @@
                         "maxDrawdown":  -41.6,
                         "volatility":  44.2,
                         "betaSp":  0.72,
-                        "betaIndex":  1.16
+                        "betaIndex":  1.2
                     },
                     {
                         "slug":  "fubotv",
@@ -399,7 +383,7 @@
                         "maxDrawdown":  -24.5,
                         "volatility":  32.5,
                         "betaSp":  0.74,
-                        "betaIndex":  1.02
+                        "betaIndex":  1.03
                     },
                     {
                         "slug":  "nike",
@@ -415,7 +399,7 @@
                         "maxDrawdown":  -52.1,
                         "volatility":  39.3,
                         "betaSp":  1.04,
-                        "betaIndex":  1.14
+                        "betaIndex":  1.12
                     },
                     {
                         "slug":  "puma",
@@ -431,7 +415,7 @@
                         "maxDrawdown":  -39.1,
                         "volatility":  54.5,
                         "betaSp":  0.81,
-                        "betaIndex":  1.16
+                        "betaIndex":  1.17
                     },
                     {
                         "slug":  "jd-sports",
@@ -447,7 +431,7 @@
                         "maxDrawdown":  -25.3,
                         "volatility":  41.9,
                         "betaSp":  0.96,
-                        "betaIndex":  1.28
+                        "betaIndex":  1.29
                     },
                     {
                         "slug":  "under-armour",
@@ -463,7 +447,7 @@
                         "maxDrawdown":  -52,
                         "volatility":  50.3,
                         "betaSp":  1.21,
-                        "betaIndex":  1.48
+                        "betaIndex":  1.49
                     },
                     {
                         "slug":  "on-holding",
@@ -479,7 +463,7 @@
                         "maxDrawdown":  -47.1,
                         "volatility":  45.5,
                         "betaSp":  1.64,
-                        "betaIndex":  1.84
+                        "betaIndex":  1.85
                     },
                     {
                         "slug":  "genius-sports",
@@ -511,7 +495,7 @@
                         "maxDrawdown":  -52.8,
                         "volatility":  45.3,
                         "betaSp":  1.3,
-                        "betaIndex":  1.73
+                        "betaIndex":  1.75
                     },
                     {
                         "slug":  "catapult",
@@ -527,7 +511,7 @@
                         "maxDrawdown":  -44.4,
                         "volatility":  56.6,
                         "betaSp":  0.66,
-                        "betaIndex":  0.88
+                        "betaIndex":  0.86
                     },
                     {
                         "slug":  "live-nation",
@@ -559,7 +543,7 @@
                         "maxDrawdown":  -89.9,
                         "volatility":  112.2,
                         "betaSp":  1.51,
-                        "betaIndex":  2.05
+                        "betaIndex":  2.02
                     },
                     {
                         "slug":  "aab-aalborg",
@@ -575,7 +559,7 @@
                         "maxDrawdown":  -16.7,
                         "volatility":  35,
                         "betaSp":  0.25,
-                        "betaIndex":  0.25
+                        "betaIndex":  0.23
                     },
                     {
                         "slug":  "walt-disney",
@@ -591,7 +575,7 @@
                         "maxDrawdown":  -20.2,
                         "volatility":  27.6,
                         "betaSp":  0.99,
-                        "betaIndex":  1.02
+                        "betaIndex":  1.04
                     },
                     {
                         "slug":  "flutter",
@@ -607,7 +591,7 @@
                         "maxDrawdown":  -70,
                         "volatility":  42.7,
                         "betaSp":  1.17,
-                        "betaIndex":  1.6
+                        "betaIndex":  1.61
                     },
                     {
                         "slug":  "entain",
@@ -639,7 +623,7 @@
                         "maxDrawdown":  -56.7,
                         "volatility":  51.6,
                         "betaSp":  2.13,
-                        "betaIndex":  2.54
+                        "betaIndex":  2.52
                     },
                     {
                         "slug":  "super-group",
@@ -655,7 +639,7 @@
                         "maxDrawdown":  -34.3,
                         "volatility":  46.7,
                         "betaSp":  1.09,
-                        "betaIndex":  1.27
+                        "betaIndex":  1.3
                     },
                     {
                         "slug":  "evoke",
@@ -671,7 +655,7 @@
                         "maxDrawdown":  -20.6,
                         "volatility":  63,
                         "betaSp":  0.71,
-                        "betaIndex":  1.19
+                        "betaIndex":  1.2
                     },
                     {
                         "slug":  "spotify",
@@ -703,7 +687,7 @@
                         "maxDrawdown":  -30.4,
                         "volatility":  57.8,
                         "betaSp":  0.87,
-                        "betaIndex":  1.08
+                        "betaIndex":  1.07
                     },
                     {
                         "slug":  "fdj-united",
@@ -719,7 +703,7 @@
                         "maxDrawdown":  -23.1,
                         "volatility":  22.9,
                         "betaSp":  0.43,
-                        "betaIndex":  0.62
+                        "betaIndex":  0.6
                     },
                     {
                         "slug":  "lottomatica",
@@ -735,7 +719,7 @@
                         "maxDrawdown":  -17.6,
                         "volatility":  31.7,
                         "betaSp":  0.43,
-                        "betaIndex":  0.72
+                        "betaIndex":  0.73
                     },
                     {
                         "slug":  "betsson",
@@ -751,7 +735,7 @@
                         "maxDrawdown":  -42.7,
                         "volatility":  32.1,
                         "betaSp":  0.4,
-                        "betaIndex":  0.7
+                        "betaIndex":  0.69
                     },
                     {
                         "slug":  "kambi",
@@ -767,7 +751,7 @@
                         "maxDrawdown":  -25.2,
                         "volatility":  39.2,
                         "betaSp":  0.52,
-                        "betaIndex":  0.82
+                        "betaIndex":  0.81
                     },
                     {
                         "slug":  "better-collective",
@@ -783,7 +767,7 @@
                         "maxDrawdown":  -61.8,
                         "volatility":  40.7,
                         "betaSp":  0.77,
-                        "betaIndex":  1.12
+                        "betaIndex":  1.09
                     },
                     {
                         "slug":  "allwyn",
@@ -799,7 +783,7 @@
                         "maxDrawdown":  -54.2,
                         "volatility":  28.3,
                         "betaSp":  0.2,
-                        "betaIndex":  0.36
+                        "betaIndex":  0.35
                     },
                     {
                         "slug":  "catena-media",
@@ -831,7 +815,7 @@
                         "maxDrawdown":  -40.2,
                         "volatility":  60.2,
                         "betaSp":  0.2,
-                        "betaIndex":  0.39
+                        "betaIndex":  0.38
                     },
                     {
                         "slug":  "codere-online",
@@ -863,7 +847,7 @@
                         "maxDrawdown":  -68.3,
                         "volatility":  56,
                         "betaSp":  1.48,
-                        "betaIndex":  1.9
+                        "betaIndex":  1.92
                     },
                     {
                         "slug":  "basicnet",
@@ -895,7 +879,7 @@
                         "maxDrawdown":  -23.1,
                         "volatility":  41,
                         "betaSp":  0.18,
-                        "betaIndex":  0.29
+                        "betaIndex":  0.28
                     },
                     {
                         "slug":  "stubhub",

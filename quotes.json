@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-27T02:25:29Z",
+  "updated": "2026-12-28T02:46:01Z",
   "source": "yahoo-eod",
   "quotes": [
     {
@@ -734,13 +734,13 @@
       "slug": "konami",
       "ticker": "9766",
       "bench": false,
-      "price": 32140.0,
-      "pct": 0.69,
-      "prevClose": 31920.0,
-      "weekAgo": 31510.0,
-      "monthAgo": 31080.0,
+      "price": 31790.0,
+      "pct": -1.09,
+      "prevClose": 32140.0,
+      "weekAgo": 32100.0,
+      "monthAgo": 31050.0,
       "currency": "JPY",
-      "asof": "2026-12-25",
+      "asof": "2026-12-28",
       "symbol": "9766.T"
     },
     {
@@ -799,13 +799,13 @@
       "slug": "eur-usd",
       "ticker": "EUR/USD",
       "bench": true,
-      "price": 1.0675,
-      "pct": -0.26,
-      "prevClose": 1.0703,
-      "weekAgo": 1.0672,
-      "monthAgo": 1.0962,
+      "price": 1.0691,
+      "pct": 0.15,
+      "prevClose": 1.0675,
+      "weekAgo": 1.0731,
+      "monthAgo": 1.0933,
       "currency": "USD",
-      "asof": "2026-12-24",
+      "asof": "2026-12-28",
       "symbol": "EURUSD=X"
     }
   ]

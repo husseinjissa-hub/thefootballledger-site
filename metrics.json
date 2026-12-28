@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-27T02:26:16Z",
+  "updated": "2026-12-28T02:46:38Z",
   "metrics": [
     {
       "slug": "manchester-united",
@@ -899,15 +899,15 @@
     },
     {
       "slug": "konami",
-      "ret1w": 2.0,
-      "ret1m": 3.05,
-      "ret3m": 50.26,
-      "ret6m": 81.53,
-      "ret1y": 49.8,
-      "retYtd": 47.94,
+      "ret1w": -0.97,
+      "ret1m": 4.33,
+      "ret3m": 49.46,
+      "ret6m": 78.85,
+      "ret1y": 46.84,
+      "retYtd": 46.33,
       "high52": 32600.0,
       "low52": 17280.0,
-      "offHigh": -1.4,
+      "offHigh": -2.5,
       "maxDrawdown": -23.1,
       "volatility": 41.0,
       "betaSp": 0.19,

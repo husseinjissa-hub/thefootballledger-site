@@ -406,9 +406,8 @@ my ($rec_range,$rec_items,$rec_url) = ('','','/record');
         my ($p) = $sbody =~ /<p>(.*?)<\/p>/s;
         my $sum = $p // ''; $sum=~s/<[^>]+>//g; $sum=~s/&[a-z#0-9]+;/ /gi; $sum=~s/\s+/ /g; $sum=~s/^\s+|\s+$//g;
         $sum = $1 if $sum =~ /^(.*?[.!?])(?:\s|$)/;   # trim to the first sentence
-        my $timg = "assets/img/briefing/$slug/story-$n.jpg";
-        my $thumb = (-e $timg) ? '<span class="rec-thumb"><img src="/'.$timg.'" alt="" loading="lazy"></span>' : '<span class="rec-thumb rec-thumb--ph"></span>';
-        $rec_items .= '<li class="rec-item"><a href="'.esc($newest->{url}).'#story'.$n.'"><span class="rec-num">'.sprintf('%02d',$n).'</span><span class="rec-headline">'.esc($h).'</span>'.$thumb.'</a></li>';
+        my $hf = $h; $hf = $1 if $h =~ /^(.*?[.!?])(?:\s|$)/;   # sidebar shows the lead sentence only
+        $rec_items .= '<li class="rec-item"><a href="'.esc($newest->{url}).'#story'.$n.'"><span class="rec-num">'.sprintf('%02d',$n).'</span><span class="rec-mid"><span class="rec-headline">'.esc($hf).'</span><span class="rec-more">More details <span class="rec-go" aria-hidden="true">→</span></span></span></a></li>';
         last if $n>=6;
       }
     }

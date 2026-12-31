@@ -112,6 +112,8 @@ push @arts, {slug=>'l1-canadian-football-crossroads', title=>"Canadian football:
 push @arts, {slug=>'l8-ai-archetypes', title=>"Football and AI: what are the opportunities? (Part 4)", type=>'Case study', theme=>'', layer=>8, date=>'2026-12-24', read=>12, status=>'live', featured=>0, is_person=>0, standalone=>1, url=>'/posts/l8-ai-archetypes.html', dek=>"The final part of a four-part study of AI in football: a map of where value actually gets unlocked across the game, and the four archetypes of AI opportunity that follow from it."};
 # Wrexham — Layer 3 (Clubs) case study: the fan-owned, actor-bought club as a business, and what its valuation rests on. Standalone premium page (self-contained HTML in /posts, excluded from the build_article loop). This Week card (Editor's Selection), in place of Agent fees.
 push @arts, {slug=>'l1-wrexham-story', title=>"Wrexham: a Hollywood story still waiting for its ending", type=>'Case study', theme=>'', layer=>3, date=>'2026-12-24', read=>13, status=>'live', featured=>0, is_person=>0, standalone=>1, url=>'/posts/l1-wrexham-story.html', author=>'Anthony Raad', author_url=>'https://www.linkedin.com/in/anthony-raad/', author_img=>'assets/img/authors/anthony-raad.jpg', dek=>"How two actors turned a fan-owned, fifth-tier Welsh club into one of football\xE2\x80\x99s most talked-about businesses, and the Premier League bet its price still depends on."};
+# WSL and betting — Macro / Women's football: why the WSL's betting ban costs the league almost nothing, where the betting money sits, and the choice it leaves to the clubs. Standalone premium page (self-contained HTML in /posts, excluded from the build_article loop). This Week card (Editor's Selection), in place of Joan Laporta.
+push @arts, {slug=>'wsl-said-no-to-betting', title=>"The WSL and betting: should it say yes to the money?", type=>'Macro', theme=>'', layer=>'', date=>'2026-12-31', read=>6, status=>'live', featured=>0, is_person=>0, standalone=>1, url=>'/posts/wsl-said-no-to-betting.html', author=>'Anthony Raad', author_url=>'https://www.linkedin.com/in/anthony-raad/', author_img=>'assets/img/authors/anthony-raad.jpg', dek=>"Why the WSL\xE2\x80\x99s betting ban costs the league almost nothing, where the betting money in women\xE2\x80\x99s football really sits, and the harder choice it leaves to the clubs."};
 my @live = sort { $b->{date} cmp $a->{date} } grep { $_->{status} eq 'live' } @arts;
 
 my @mon = qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec);
@@ -338,7 +340,7 @@ sub es_tag { my ($a)=@_; return $a->{theme} ne '' ? uc($a->{theme}) : uc($a->{ty
 my $lead = $bySlug{'l8-ai-archetypes'} // $bySlug{'profile-joan-laporta'} // $live[0];
 my @featured = grep { $_->{slug} ne $lead->{slug} }
                grep { $bySlug{$_->{slug}} }
-               map  { $bySlug{$_} } qw(l1-wrexham-story profile-joan-laporta);
+               map  { $bySlug{$_} } qw(l1-wrexham-story wsl-said-no-to-betting);
 my $lp = "assets/img/articles/".$lead->{slug}."-lead.jpg";   # use a curated lead image if one exists
 $lp = "assets/img/articles/".$lead->{slug}.".jpg" unless -e $lp;
 my $lead_img = (-e $lp) ? "/".$lp."?v=".fver($lp) : "/assets/img/articles/macro-01-lead.jpg";
